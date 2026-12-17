@@ -37,37 +37,54 @@
     }
 
     public struct Configuration: Hashable, Sendable {
-      public var searchDepth: TavilySearchDepth
+      fileprivate var searchDepthOverride: TavilySearchDepth?
+      public var searchDepth: TavilySearchDepth {
+        get { searchDepthOverride ?? .basic }
+        set { searchDepthOverride = newValue }
+      }
       public var chunksPerSource: Int
       public var maxResults: Int
-      public var topic: TavilySearchTopic
+      fileprivate var topicOverride: TavilySearchTopic?
+      public var topic: TavilySearchTopic {
+        get { topicOverride ?? .general }
+        set { topicOverride = newValue }
+      }
       public var timeRange: TavilyTimeRange?
+      public var maxAgeHours: Int?
       public var includeDomains: [String]
       public var excludeDomains: [String]
+      public var includeDomainsMode: TavilyDomainMode?
+      public var autoParameters: Bool
       public var safeSearch: Bool
       public var output: TavilyToolOutputPolicy
 
       public init(
-        searchDepth: TavilySearchDepth = .basic,
+        searchDepth: TavilySearchDepth? = nil,
         chunksPerSource: Int = 1,
         maxResults: Int = 5,
-        topic: TavilySearchTopic = .general,
+        topic: TavilySearchTopic? = nil,
         timeRange: TavilyTimeRange? = nil,
+        maxAgeHours: Int? = nil,
         includeDomains: [String] = [],
         excludeDomains: [String] = [],
+        includeDomainsMode: TavilyDomainMode? = nil,
+        autoParameters: Bool = false,
         safeSearch: Bool = true,
         output: TavilyToolOutputPolicy = .init(
           maximumCharacters: 8_000,
           maximumItems: 5
         )
       ) {
-        self.searchDepth = searchDepth
+        self.searchDepthOverride = searchDepth
         self.chunksPerSource = chunksPerSource
         self.maxResults = maxResults
-        self.topic = topic
+        self.topicOverride = topic
         self.timeRange = timeRange
+        self.maxAgeHours = maxAgeHours
         self.includeDomains = includeDomains
         self.excludeDomains = excludeDomains
+        self.includeDomainsMode = includeDomainsMode
+        self.autoParameters = autoParameters
         self.safeSearch = safeSearch
         self.output = output
       }
@@ -90,15 +107,18 @@
       let response = try await client.search(
         TavilySearchRequest(
           query: arguments.query,
-          searchDepth: configuration.searchDepth,
+          searchDepth: configuration.searchDepthOverride,
           chunksPerSource: configuration.chunksPerSource,
           maxResults: configuration.maxResults,
-          topic: configuration.topic,
+          topic: configuration.topicOverride,
           timeRange: configuration.timeRange,
           includePublishedDate: true,
+          maxAgeHours: configuration.maxAgeHours,
           includeFavicon: onResults != nil,
           includeDomains: configuration.includeDomains,
           excludeDomains: configuration.excludeDomains,
+          includeDomainsMode: configuration.includeDomainsMode,
+          autoParameters: configuration.autoParameters,
           includeUsage: true,
           safeSearch: configuration.safeSearch
         )
@@ -144,6 +164,7 @@
       public var maximumURLs: Int
       public var extractDepth: TavilyExtractDepth
       public var chunksPerSource: Int
+      public var includePublishedDate: Bool
       public var format: TavilyContentFormat
       public var output: TavilyToolOutputPolicy
 
@@ -151,6 +172,7 @@
         maximumURLs: Int = 5,
         extractDepth: TavilyExtractDepth = .basic,
         chunksPerSource: Int = 3,
+        includePublishedDate: Bool = false,
         format: TavilyContentFormat = .markdown,
         output: TavilyToolOutputPolicy = .init(
           maximumCharacters: 12_000,
@@ -161,6 +183,7 @@
         self.maximumURLs = maximumURLs
         self.extractDepth = extractDepth
         self.chunksPerSource = chunksPerSource
+        self.includePublishedDate = includePublishedDate
         self.format = format
         self.output = output
       }
@@ -192,6 +215,7 @@
           chunksPerSource: configuration.chunksPerSource,
           extractDepth: configuration.extractDepth,
           includeFavicon: onResults != nil,
+          includePublishedDate: configuration.includePublishedDate,
           format: configuration.format,
           includeUsage: true
         )
@@ -199,7 +223,10 @@
       onResults?(Array((response.results ?? []).prefix(configuration.output.maximumItems)))
       var blocks = (response.results ?? []).prefix(configuration.output.maximumItems).enumerated()
         .map { index, result in
-          "[\(index + 1)] \(result.url)\nExtracted content:\n\(result.rawContent)"
+          var lines = ["[\(index + 1)] \(result.url)"]
+          if let date = result.publishedDate { lines.append("Published: \(date)") }
+          lines.append("Extracted content:\n\(result.rawContent)")
+          return lines.joined(separator: "\n")
         }
       let remaining = max(0, configuration.output.maximumItems - blocks.count)
       for failure in (response.failedResults ?? []).prefix(remaining) {

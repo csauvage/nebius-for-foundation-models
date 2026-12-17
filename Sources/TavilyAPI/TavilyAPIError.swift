@@ -9,8 +9,24 @@ public enum TavilyAPIError: LocalizedError, Sendable {
   case invalidRequest(String)
   case invalidResponse(String)
   case httpError(statusCode: Int, message: String?, requestID: String?)
+  /// HTTP failure with a valid Retry-After header. Requests are never replayed automatically.
+  case retryAfter(statusCode: Int, seconds: TimeInterval, message: String?, requestID: String?)
   case researchFailed(requestID: String)
   case researchTimedOut(requestID: String)
+
+  public var statusCode: Int? {
+    switch self {
+    case .httpError(let code, _, _), .retryAfter(let code, _, _, _): code
+    default: nil
+    }
+  }
+
+  public var retryAfterSeconds: TimeInterval? {
+    guard case .retryAfter(_, let seconds, _, _) = self else { return nil }
+    return seconds
+  }
+
+  public var isFlexTierCapacityExceeded: Bool { statusCode == 434 }
 
   public var errorDescription: String? {
     switch self {
@@ -22,10 +38,13 @@ public enum TavilyAPIError: LocalizedError, Sendable {
       "Invalid Tavily request: \(message)"
     case .invalidResponse(let message):
       "Invalid Tavily response: \(message)"
-    case .httpError(let statusCode, let message, let requestID):
-      ["Tavily HTTP \(statusCode)", message, requestID.map { "request_id=\($0)" }]
-        .compactMap { $0 }
-        .joined(separator: ": ")
+    case .httpError(let statusCode, let message, let requestID),
+      .retryAfter(let statusCode, _, let message, let requestID):
+      [
+        "Tavily HTTP \(statusCode)", message,
+        isFlexTierCapacityExceeded ? "Live fetching is at capacity. Retry later or omit maxAgeHours." : nil,
+        retryAfterSeconds.map { "Retry after \($0) seconds" }, requestID.map { "request_id=\($0)" },
+      ].compactMap { $0 }.joined(separator: " · ")
     case .researchFailed(let requestID):
       "Tavily research task failed: \(requestID)"
     case .researchTimedOut(let requestID):

@@ -35,7 +35,7 @@ In short: Apple provides the plate, Nebius brings the models, and this package i
 - An explicit catalog update tool
 - An independent HTTP/SSE layer that can be tested without Nebius credentials
 - Direct-key dedicated-endpoint management in the internal HTTP client and the iOS/macOS example
-- A typed `TavilyAPI` client for Search, Extract, Map, Crawl, and Research
+- A typed `TavilyAPI` client for Search, Extract, Map, Crawl, Research, and Usage
 - Five Tavily tools conforming to Apple's `Tool` protocol
 - Polling and SSE support for long-running Tavily Research tasks
 - Bounded, source-aware tool output with prompt-injection warnings
@@ -50,7 +50,7 @@ To use the Foundation Models adapter:
 - Swift 6.4 or later
 - iOS 27, macOS 27, visionOS 27, or watchOS 27
 - A Token Factory API key for direct development access, or an HTTPS relay for production
-- A Tavily API key or Tavily-compatible relay when using the optional web tools
+- Optional [keyless access](https://docs.tavily.com/documentation/keyless) for Tavily Search and Extract. Other Tavily operations require an API key or authenticated relay.
 
 `TavilyAPI` can be used independently on the package's declared minimum platforms. `TavilyForFoundationModels` requires Xcode 26 or later and runs on OS 26 or later. Combining Tavily with `NebiusLanguageModel` inherits the stricter Xcode 27 and OS 27 requirements above.
 
@@ -60,11 +60,11 @@ The package declares older minimum platforms so the lower-level `NebiusAPI` targ
 
 ### Package in Xcode
 
-Use the tagged release:
+Use the tagged v1.4.0 release for [Tavily Keyless, search controls, and usage reporting](#tavily-web-tools).
 
 1. Choose **File > Add Package Dependencies**.
 2. Enter `https://github.com/csauvage/nebius-for-foundation-models.git`.
-3. Select **Up to Next Major Version**, starting from **1.3.0**.
+3. Select **Up to Next Major Version**, starting from **1.4.0**.
 4. Add the `NebiusForFoundationModels` product to your application target.
 
 For local development, choose **Add Local** and select this directory instead.
@@ -73,18 +73,18 @@ Add `TavilyForFoundationModels` as well when the application needs Tavily tools.
 
 ### Remote SwiftPM dependency
 
-Use this package requirement for v1.3.0.
+Use this package requirement for v1.4.0.
 
 ```swift
 dependencies: [
   .package(
     url: "https://github.com/csauvage/nebius-for-foundation-models.git",
-    from: "1.3.0"
+    from: "1.4.0"
   )
 ]
 ```
 
-This version requirement selects releases from 1.3.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
+This version requirement selects releases from 1.4.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
 
 > [!IMPORTANT]
 > **Upgrading from v1.2.0** requires source changes for five withdrawn model constants. Xcode suggests replacements. See [Removed models and replacements](#removed-models-and-replacements) for the full list and advice on restoring saved selections.
@@ -434,6 +434,18 @@ All five types conform to Apple's [`Tool`](https://developer.apple.com/documenta
 
 ### Create a shared client
 
+For occasional searches and page reads, [Tavily Keyless](https://docs.tavily.com/documentation/keyless) works without an account. The SDK sends `X-Tavily-Access-Mode: keyless` and omits bearer credentials. Only Search and Extract are available. Other operations fail locally with `.invalidRequest`. Keyless access has separate limits. The client never switches to a personal key on failure.
+
+```swift
+import TavilyAPI
+
+let tavily = try TavilyClient(auth: .keyless)
+```
+
+Queries and page URLs leave the device even when Apple Foundation Models runs locally. Ask users before enabling these tools.
+
+For authenticated access during local development, create the client with an environment variable.
+
 ```swift
 import TavilyAPI
 
@@ -524,12 +536,20 @@ let search = TavilySearchTool(
     maxResults: 5,
     topic: .news,
     timeRange: .week,
+    maxAgeHours: 24,
     includeDomains: ["developer.apple.com", "swift.org"],
+    includeDomainsMode: .prefer,
     safeSearch: true,
     output: .init(maximumCharacters: 10_000, maximumItems: 5)
   )
 )
 ```
+
+`maxAgeHours` controls the age of Tavily’s cached copy. `timeRange` filters results by date. Leave the cache setting unset for Tavily’s usual behavior, pass `-1` to use only cached copies, `0` to fetch live, or `1...720` to set a maximum age in hours. A live fetch can take longer and may return fewer results.
+
+With `includeDomains`, `.restrict` allows only the listed sites and `.prefer` gives them priority while keeping other sources eligible. The older `.filter` and `.boost` values still encode and decode unchanged. A domain mode requires a nonempty domain list.
+
+For publication dates on known pages, use `TavilyExtractTool(client: tavily, configuration: .init(includePublishedDate: true))`. The tool includes the date when available. Direct callers can read `TavilyExtractResult.publishedDate`.
 
 The defaults are deliberately restrained:
 
@@ -549,17 +569,21 @@ Use `TavilyAPI` directly when retrieval is mandatory, when the UI needs complete
 let response = try await tavily.search(
   TavilySearchRequest(
     query: "Foundation Models tool calling",
-    searchDepth: .advanced,
-    chunksPerSource: 3,
     maxResults: 5,
-    includePublishedDate: true
+    includePublishedDate: true,
+    autoParameters: true
   )
 )
 
+if let selected = response.autoParameters {
+  print(selected)
+}
 for result in response.results {
   print(result.title, result.url)
 }
 ```
+
+With `autoParameters: true` in the request or Search tool configuration, Tavily can select the topic and search depth. The response preserves the provider’s `auto_parameters` object as `[String: TavilyJSONValue]?`, including unfamiliar fields. Automatic depth can use two credits for an advanced search. Pass `searchDepth: .basic` explicitly to keep the basic rate. See [Search parameters](https://docs.tavily.com/documentation/api-reference/endpoint/search).
 
 The direct client provides:
 
@@ -571,8 +595,23 @@ The direct client provides:
 - `researchStatus(requestID:includeUsage:)`
 - `research(_:pollingInterval:timeout:)`
 - `researchStream(_:)`
+- `usage()`
 
 `research(_:)` creates an asynchronous Tavily task and polls until completion. It cooperates with Swift task cancellation. `researchStream(_:)` instead exposes [Tavily's server-sent research events](https://docs.tavily.com/documentation/api-reference/endpoint/research-streaming) without buffering the full operation.
+
+### Account usage
+
+Call [`GET /usage`](https://docs.tavily.com/documentation/api-reference/endpoint/usage) from your app with an authenticated client. The optional `projectID` initializer argument sets `X-Project-ID`. Keep account information out of model prompts. An authenticated relay should authorize access to these totals separately.
+
+```swift
+let usage = try await tavily.usage()
+print(usage.account.currentPlan, usage.account.planUsage)
+if let limit = usage.key.limit {
+  print("Key credits remaining", max(0, limit - usage.key.usage))
+}
+```
+
+`TavilyUsageResponse` separates key and account totals for the current billing cycle and includes per-endpoint counts when reported. A null key limit means unlimited. The [usage endpoint limit](https://docs.tavily.com/documentation/rate-limits) is ten requests per ten minutes. Cache the result between refreshes. Use `includeUsage: true` for the cost of a single retrieval.
 
 ### Tavily errors
 
@@ -584,7 +623,8 @@ do {
     TavilyExtractRequest(
       urls: ["https://developer.apple.com/documentation/foundationmodels"],
       query: "tool calling",
-      chunksPerSource: 3
+      chunksPerSource: 3,
+      includePublishedDate: true
     )
   )
   print(result.results ?? [])
@@ -592,6 +632,10 @@ do {
   print(error.localizedDescription)
 }
 ```
+
+Use `error.statusCode` across both `.httpError` and `.retryAfter`. HTTP 434 (`isFlexTierCapacityExceeded`) indicates temporary live-fetch capacity limits. Wait or omit `maxAgeHours` if cached results are acceptable. HTTP 429 indicates a rate limit. A valid `Retry-After` delay or HTTP date becomes `retryAfterSeconds`. Missing or malformed values produce `nil`. The SDK never replays requests automatically.
+
+When upgrading from v1.3.0, update exhaustive switches over `TavilyAuth`, `TavilyDomainMode` and `TavilyAPIError` for the new cases. Existing API keys, relay headers and saved domain modes continue to work.
 
 An empty result is not itself an error. Network, authentication, quota, malformed-response, and policy failures throw. When thrown from a Foundation Models tool, the framework surfaces the underlying error through `LanguageModelSession.ToolCallError`.
 
@@ -692,7 +736,7 @@ The relay should:
 
 The relay is the sommelier: it alone enters the cellar, controls the bottles, and prevents every guest from leaving with the building key.
 
-Tavily uses the same direct-development versus production-relay distinction:
+For authenticated Tavily requests through a relay, configure its base URL and short-lived token.
 
 ```swift
 let tavily = try TavilyClient(
@@ -714,7 +758,7 @@ The adapter is not tied to the public serverless catalog. You may provide the UR
 
 An HTTP or otherwise invalid URL produces `NebiusTransportError.invalidBaseURL`. Even when stepping out for a baguette, one should lock the door properly.
 
-`TavilyClient` appends the selected endpoint name—`search`, `extract`, `map`, `crawl`, or `research`—to its base URL. If a base URL already ends in that endpoint name, it is used unchanged. Invalid or non-HTTPS URLs produce `TavilyAPIError.invalidBaseURL`.
+`TavilyClient` appends the selected endpoint name—`search`, `extract`, `map`, `crawl`, `research`, or `usage`—to its base URL. If a base URL already ends in that endpoint name, it is used unchanged. Invalid or non-HTTPS URLs produce `TavilyAPIError.invalidBaseURL`.
 
 ## Service tiers and privacy defaults
 
@@ -829,11 +873,10 @@ swift run NebiusExample \
 
 The key is used only for this local call. Avoid leaving the full command in shared shell history—secrets and grand crus both attract curious visitors.
 
-For a source-backed response using both products:
+For a source-backed response, the example uses keyless Tavily access when `TAVILY_API_KEY` is unset. Set that variable to use your own Tavily account. Nebius still requires its own key.
 
 ```bash
 NEBIUS_API_KEY=<your-nebius-key> \
-TAVILY_API_KEY=<your-tavily-key> \
 swift run TavilyExample \
   "What are today's important Swift announcements? Cite sources."
 ```
@@ -874,13 +917,16 @@ The tests cover:
 
 `TavilyAPITests` additionally covers:
 
+- Keyless Search and Extract, credential isolation, and authenticated-only operations
 - Direct and proxied authentication
 - Tavily project, session, and anonymized-human headers
 - Search, Extract, Map, Crawl, and Research request encoding
 - Optional and structured response decoding
 - API range and compatibility validation
 - Rejection of empty credentials and insecure endpoints
-- Structured HTTP errors with Tavily request IDs
+- Freshness bounds, legacy and current domain modes, automatic settings and publication dates
+- Usage requests, nullable limits and per-endpoint totals
+- HTTP 434 and 429, retry delays, HTTP dates and Tavily request IDs
 - Credential-free URL-loading transport fixtures
 
 To validate catalog reproducibility independently:

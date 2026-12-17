@@ -13,8 +13,9 @@ import TavilyAPI
   import FoundationNetworking
 #endif
 
-private struct TestFailure: Error, CustomStringConvertible {
+private struct TestFailure: LocalizedError, CustomStringConvertible {
   let description: String
+  var errorDescription: String? { description }
 }
 
 @main
@@ -24,6 +25,10 @@ struct TavilyAPITests {
     try requestEncoding()
     try responseDecoding()
     try validation()
+    try searchOptions()
+    try await keylessAccess()
+    try await usage()
+    try await retryAfter()
     try await transportSuccess()
     try await transportError()
     try await researchPolling()
@@ -33,7 +38,7 @@ struct TavilyAPITests {
         try await toolOutput()
       }
     #endif
-    print("TavilyAPITests: 9 tests passed")
+    print("TavilyAPITests: all tests passed")
   }
 
   private static func expect(
@@ -183,6 +188,175 @@ struct TavilyAPITests {
       )
       throw TestFailure(description: "An incompatible safe search request was accepted")
     } catch TavilyAPIError.invalidRequest {}
+  }
+
+  private static func searchOptions() throws {
+    let client = try TavilyClient(auth: .keyless)
+    let ordinary = try object(client.makeURLRequest(TavilySearchRequest(query: "Swift")).httpBody)
+    try expect(ordinary["max_age_hours"] == nil, "Freshness must be opt-in")
+    try expect(ordinary["search_depth"] as? String == "basic", "Preserve ordinary defaults")
+    for (mode, age) in zip(TavilyDomainMode.allCases, [-1, 0, 1, 720]) {
+      let request = TavilySearchRequest(
+        query: "Swift", maxAgeHours: age, includeDomains: ["swift.org"],
+        includeDomainsMode: mode, autoParameters: true)
+      let json = try object(client.makeURLRequest(request).httpBody)
+      try expect(json["max_age_hours"] as? Int == age, "Invalid cache age encoding")
+      try expect(json["include_domains_mode"] as? String == mode.rawValue, "Wrong domain mode")
+      try expect(json["auto_parameters"] as? Bool == true, "Missing auto configuration")
+      try expect(json["search_depth"] == nil && json["topic"] == nil, "Let Tavily choose defaults")
+    }
+    for raw in ["restrict", "prefer", "filter", "boost"] {
+      try expect(TavilyDomainMode(rawValue: raw) != nil, "Unknown domain mode")
+    }
+    var toggled = TavilySearchRequest(query: "Swift")
+    toggled.autoParameters = true
+    toggled.topic = .news
+    let automatic = try object(client.makeURLRequest(toggled).httpBody)
+    try expect(
+      automatic["search_depth"] == nil && automatic["topic"] as? String == "news",
+      "Changing automatic selection must preserve explicit overrides only")
+    let fixed = TavilySearchRequest(
+      query: "Swift", searchDepth: .basic, topic: .general, autoParameters: true)
+    let json = try object(client.makeURLRequest(fixed).httpBody)
+    try expect(
+      json["search_depth"] as? String == "basic" && json["topic"] as? String == "general",
+      "Auto parameters cannot override explicit settings")
+    for invalid in [
+      TavilySearchRequest(query: "Swift", maxAgeHours: -2),
+      TavilySearchRequest(query: "Swift", maxAgeHours: 721),
+      TavilySearchRequest(query: "Swift", includeDomainsMode: .prefer),
+    ] {
+      do {
+        _ = try client.makeURLRequest(invalid)
+        throw TestFailure(description: "Invalid search configuration accepted")
+      } catch TavilyAPIError.invalidRequest {}
+    }
+  }
+
+  private static func keylessAccess() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MockURLProtocol.self]
+    configuration.httpAdditionalHeaders = ["authorization": "Bearer never-send"]
+    let calls = LockedCounter()
+    MockURLProtocol.handler = { request in
+      _ = calls.increment()
+      try expect(request.value(forHTTPHeaderField: "Authorization") == nil, "Key leaked")
+      try expect(
+        request.value(forHTTPHeaderField: "X-Tavily-Access-Mode") == "keyless",
+        "Missing keyless header")
+      let body =
+        request.url?.path == "/search"
+        ? #"{"query":"Swift","results":[],"auto_parameters":{"topic":"general","extra":[true,1]}}"#
+        : #"{"results":[{"url":"https://swift.org","raw_content":"Page","published_date":null}]}"#
+      return (
+        HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+        Data(body.utf8)
+      )
+    }
+    let client = try TavilyClient(auth: .keyless, sessionConfiguration: configuration)
+    let search = try await client.search(.init(query: "Swift", autoParameters: true))
+    try expect(search.autoParameters?["topic"] == .string("general"), "Missing selected topic")
+    try expect(
+      search.autoParameters?["extra"] == .array([.bool(true), .number(1)]),
+      "Unexpected auto parameter fields must survive decoding")
+    let extract = try await client.extract(
+      .init(urls: ["https://swift.org"], includePublishedDate: true))
+    try expect(
+      extract.results?.count == 1 && extract.results?.first?.publishedDate == nil,
+      "Undated extracts are valid")
+    try expect(
+      configuration.httpAdditionalHeaders?["authorization"] != nil, "Mutated caller config")
+    do {
+      _ = try await client.usage()
+      throw TestFailure(description: "Keyless Usage accepted")
+    } catch TavilyAPIError.invalidRequest {}
+    do {
+      _ = try await client.researchStatus(requestID: "r1")
+      throw TestFailure(description: "Keyless research polling accepted")
+    } catch TavilyAPIError.invalidRequest {}
+    do {
+      _ = try client.makeMapURLRequest(.init(url: "https://swift.org"))
+      throw TestFailure(description: "Keyless Map accepted")
+    } catch TavilyAPIError.invalidRequest {}
+    do {
+      _ = try client.makeCrawlURLRequest(.init(url: "https://swift.org"))
+      throw TestFailure(description: "Keyless Crawl accepted")
+    } catch TavilyAPIError.invalidRequest {}
+    do {
+      _ = try client.makeResearchURLRequest(.init(input: "Swift"))
+      throw TestFailure(description: "Keyless Research accepted")
+    } catch TavilyAPIError.invalidRequest {}
+    try expect(calls.value == 2, "Reject unsupported operations before transport")
+  }
+
+  private static func usage() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MockURLProtocol.self]
+    MockURLProtocol.handler = { request in
+      try expect(
+        request.url?.path == "/usage" && request.httpMethod == "GET"
+          && request.httpBody == nil, "Usage must be a bodyless GET")
+      try expect(
+        request.value(forHTTPHeaderField: "Authorization") == "Bearer test"
+          && request.value(forHTTPHeaderField: "X-Project-ID") == "project", "Usage headers")
+      let data = Data(
+        """
+        {"key":{"usage":18,"limit":null,"extract_usage":3,"search_usage":15},
+         "account":{"current_plan":"Researcher","plan_usage":98,"plan_limit":1000,
+         "paygo_usage":0,"paygo_limit":null,"crawl_usage":2,"map_usage":8,"research_usage":4}}
+        """.utf8)
+      return (
+        HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+        data
+      )
+    }
+    let client = try TavilyClient(
+      auth: .apiKey("test"), projectID: "project",
+      sessionConfiguration: configuration)
+    let response = try await client.usage()
+    try expect(
+      response.key.usage == 18 && response.key.limit == nil
+        && response.key.searchUsage == 15 && response.key.extractUsage == 3, "Key usage")
+    try expect(
+      response.account.currentPlan == "Researcher" && response.account.planUsage == 98
+        && response.account.planLimit == 1000 && response.account.paygoUsage == 0
+        && response.account.researchUsage == 4 && response.account.mapUsage == 8
+        && response.account.crawlUsage == 2, "Account usage")
+  }
+
+  private static func retryAfter() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MockURLProtocol.self]
+    let client = try TavilyClient(auth: .keyless, sessionConfiguration: configuration)
+    let calls = LockedCounter()
+    let cases: [(Int, String?, TimeInterval?)] = [
+      (434, "60", 60), (434, nil, nil), (429, "invalid", nil),
+      (429, "Wed, 21 Oct 2015 07:28:00 GMT", 0), (429, "3", 3),
+    ]
+    for (status, header, expected) in cases {
+      MockURLProtocol.handler = { request in
+        _ = calls.increment()
+        return (
+          HTTPURLResponse(
+            url: request.url!, statusCode: status, httpVersion: nil,
+            headerFields: header.map { ["Retry-After": $0] })!,
+          Data(#"{"detail":"busy","request_id":"r1"}"#.utf8)
+        )
+      }
+      do {
+        _ = try await client.search(.init(query: "Swift", maxAgeHours: 0))
+        throw TestFailure(description: "Expected a capacity or quota failure")
+      } catch let error as TavilyAPIError {
+        try expect(
+          error.statusCode == status && error.retryAfterSeconds == expected,
+          "Incorrect retry delay or status")
+        try expect(error.isFlexTierCapacityExceeded == (status == 434), "Wrong capacity error")
+        try expect(
+          error.localizedDescription.contains("busy")
+            && error.localizedDescription.contains("r1"), "Lost retry metadata")
+      }
+    }
+    try expect(calls.value == cases.count, "Do not automatically repeat failed requests")
   }
 
   private static func transportSuccess() async throws {
@@ -351,8 +525,55 @@ struct TavilyAPITests {
       let bounded = try await boundedTool.call(arguments: .init(query: "Swift"))
       try expect(bounded.count <= 80, "Tool output exceeded its configured character limit")
       try expect(bounded.contains("Output truncated"), "Truncated tool output was not marked")
+
+      MockURLProtocol.handler = { request in
+        let json = try object(bodyData(request))
+        let body: String
+        if request.url?.path == "/search" {
+          try expect(
+            json["max_age_hours"] as? Int == 6
+              && json["include_domains_mode"] as? String == "prefer"
+              && json["auto_parameters"] as? Bool == true && json["search_depth"] == nil,
+            "Search tool lost its policy")
+          body = #"{"query":"Swift","results":[]}"#
+        } else {
+          try expect(json["include_published_date"] as? Bool == true, "Missing publication flag")
+          body =
+            #"{"results":[{"url":"https://swift.org","raw_content":"Swift","published_date":"2026-09-14"}]}"#
+        }
+        return (
+          HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!,
+          Data(body.utf8)
+        )
+      }
+      let automatic = TavilySearchTool(
+        client: client,
+        configuration: .init(
+          maxAgeHours: 6, includeDomains: ["swift.org"], includeDomainsMode: .prefer,
+          autoParameters: true))
+      _ = try await automatic.call(arguments: .init(query: "Swift"))
+      let extract = TavilyExtractTool(
+        client: client, configuration: .init(includePublishedDate: true))
+      let page = try await extract.call(
+        arguments: .init(urls: ["https://swift.org"], query: "Swift"))
+      try expect(page.contains("Published: 2026-09-14"), "Missing publication date in tool output")
     }
   #endif
+
+  // URLSession may move the body to a stream before URLProtocol receives it.
+  private static func bodyData(_ request: URLRequest) throws -> Data? {
+    guard let stream = request.httpBodyStream else { return request.httpBody }
+    stream.open()
+    defer { stream.close() }
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 4096)
+    while true {
+      let count = stream.read(&buffer, maxLength: buffer.count)
+      guard count >= 0 else { throw TestFailure(description: "Failed to read request stream") }
+      if count == 0 { return data }
+      data.append(contentsOf: buffer.prefix(count))
+    }
+  }
 
   private static func object(_ data: Data?) throws -> [String: Any] {
     guard let data,

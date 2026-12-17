@@ -29,6 +29,11 @@ public enum TavilyTimeRange: String, Codable, CaseIterable, Sendable {
 }
 
 public enum TavilyDomainMode: String, Codable, CaseIterable, Sendable {
+  /// Only return results from the included domains.
+  case restrict
+  /// Favor the included domains while allowing results from other sites.
+  case prefer
+  // Keep the original raw values for persisted configurations and older relays.
   case filter
   case boost
 }
@@ -72,17 +77,69 @@ public struct TavilyUsage: Decodable, Equatable, Sendable {
   public let credits: Int
 }
 
+/// Credits for the current billing cycle, returned by GET /usage.
+public struct TavilyUsageResponse: Decodable, Equatable, Sendable {
+  public let key: Key
+  public let account: Account
+
+  public struct Key: Decodable, Equatable, Sendable {
+    public let usage: Int
+    /// Nil for a key without a spending limit.
+    public let limit: Int?
+    public let searchUsage, extractUsage, crawlUsage, mapUsage, researchUsage: Int?
+
+    enum CodingKeys: String, CodingKey {
+      case usage, limit
+      case searchUsage = "search_usage"
+      case extractUsage = "extract_usage"
+      case crawlUsage = "crawl_usage"
+      case mapUsage = "map_usage"
+      case researchUsage = "research_usage"
+    }
+  }
+
+  public struct Account: Decodable, Equatable, Sendable {
+    public let currentPlan: String
+    public let planUsage: Int
+    public let planLimit, paygoUsage, paygoLimit: Int?
+    public let searchUsage, extractUsage, crawlUsage, mapUsage, researchUsage: Int?
+
+    enum CodingKeys: String, CodingKey {
+      case currentPlan = "current_plan"
+      case planUsage = "plan_usage"
+      case planLimit = "plan_limit"
+      case paygoUsage = "paygo_usage"
+      case paygoLimit = "paygo_limit"
+      case searchUsage = "search_usage"
+      case extractUsage = "extract_usage"
+      case crawlUsage = "crawl_usage"
+      case mapUsage = "map_usage"
+      case researchUsage = "research_usage"
+    }
+  }
+}
+
 public struct TavilySearchRequest: Encodable, Sendable {
   public var query: String
-  public var searchDepth: TavilySearchDepth
+  private var searchDepthOverride: TavilySearchDepth?
+  public var searchDepth: TavilySearchDepth {
+    get { searchDepthOverride ?? .basic }
+    set { searchDepthOverride = newValue }
+  }
   public var chunksPerSource: Int
   public var maxResults: Int
-  public var topic: TavilySearchTopic
+  private var topicOverride: TavilySearchTopic?
+  public var topic: TavilySearchTopic {
+    get { topicOverride ?? .general }
+    set { topicOverride = newValue }
+  }
   public var timeRange: TavilyTimeRange?
   public var startDate: String?
   public var endDate: String?
   public var includePublishedDate: Bool
   public var filterByPublishedDate: Bool
+  /// Cached copy age in hours. Zero fetches live, -1 uses only the cache.
+  public var maxAgeHours: Int?
   public var includeAnswer: TavilyAnswerMode
   public var includeRawContent: TavilyRawContentMode
   public var includeImages: Bool
@@ -94,6 +151,8 @@ public struct TavilySearchRequest: Encodable, Sendable {
   public var country: String?
   public var language: String?
   public var filterByLanguage: Bool
+  /// Let Tavily select omitted topic and depth values. Set searchDepth to .basic
+  /// explicitly to prevent an upgrade to advanced search and its higher credit cost.
   public var autoParameters: Bool
   public var exactMatch: Bool
   public var includeUsage: Bool
@@ -101,15 +160,16 @@ public struct TavilySearchRequest: Encodable, Sendable {
 
   public init(
     query: String,
-    searchDepth: TavilySearchDepth = .basic,
+    searchDepth: TavilySearchDepth? = nil,
     chunksPerSource: Int = 3,
     maxResults: Int = 10,
-    topic: TavilySearchTopic = .general,
+    topic: TavilySearchTopic? = nil,
     timeRange: TavilyTimeRange? = nil,
     startDate: String? = nil,
     endDate: String? = nil,
     includePublishedDate: Bool = false,
     filterByPublishedDate: Bool = false,
+    maxAgeHours: Int? = nil,
     includeAnswer: TavilyAnswerMode = .none,
     includeRawContent: TavilyRawContentMode = .none,
     includeImages: Bool = false,
@@ -127,15 +187,16 @@ public struct TavilySearchRequest: Encodable, Sendable {
     safeSearch: Bool = false
   ) {
     self.query = query
-    self.searchDepth = searchDepth
+    self.searchDepthOverride = searchDepth
     self.chunksPerSource = chunksPerSource
     self.maxResults = maxResults
-    self.topic = topic
+    self.topicOverride = topic
     self.timeRange = timeRange
     self.startDate = startDate
     self.endDate = endDate
     self.includePublishedDate = includePublishedDate
     self.filterByPublishedDate = filterByPublishedDate
+    self.maxAgeHours = maxAgeHours
     self.includeAnswer = includeAnswer
     self.includeRawContent = includeRawContent
     self.includeImages = includeImages
@@ -154,8 +215,9 @@ public struct TavilySearchRequest: Encodable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case query, topic, country, language
-    case searchDepth = "search_depth"
+    case query, country, language
+    case topicOverride = "topic"
+    case searchDepthOverride = "search_depth"
     case chunksPerSource = "chunks_per_source"
     case maxResults = "max_results"
     case timeRange = "time_range"
@@ -163,6 +225,7 @@ public struct TavilySearchRequest: Encodable, Sendable {
     case endDate = "end_date"
     case includePublishedDate = "include_published_date"
     case filterByPublishedDate = "filter_by_published_date"
+    case maxAgeHours = "max_age_hours"
     case includeAnswer = "include_answer"
     case includeRawContent = "include_raw_content"
     case includeImages = "include_images"
@@ -205,6 +268,8 @@ public struct TavilySearchResult: Decodable, Equatable, Sendable {
 public struct TavilySearchResponse: Decodable, Sendable {
   public let query: String
   public let answer: String?
+  /// Settings selected by Tavily. Preserves additional provider-specific fields.
+  public let autoParameters: [String: TavilyJSONValue]?
   public let images: [TavilyImage]?
   public let results: [TavilySearchResult]
   public let responseTime: Double?
@@ -213,6 +278,7 @@ public struct TavilySearchResponse: Decodable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case query, answer, images, results, usage
+    case autoParameters = "auto_parameters"
     case responseTime = "response_time"
     case requestID = "request_id"
   }
@@ -225,6 +291,7 @@ public struct TavilyExtractRequest: Encodable, Sendable {
   public var extractDepth: TavilyExtractDepth
   public var includeImages: Bool
   public var includeFavicon: Bool
+  public var includePublishedDate: Bool
   public var format: TavilyContentFormat
   public var timeout: Double?
   public var includeUsage: Bool
@@ -236,6 +303,7 @@ public struct TavilyExtractRequest: Encodable, Sendable {
     extractDepth: TavilyExtractDepth = .basic,
     includeImages: Bool = false,
     includeFavicon: Bool = false,
+    includePublishedDate: Bool = false,
     format: TavilyContentFormat = .markdown,
     timeout: Double? = nil,
     includeUsage: Bool = false
@@ -246,6 +314,7 @@ public struct TavilyExtractRequest: Encodable, Sendable {
     self.extractDepth = extractDepth
     self.includeImages = includeImages
     self.includeFavicon = includeFavicon
+    self.includePublishedDate = includePublishedDate
     self.format = format
     self.timeout = timeout
     self.includeUsage = includeUsage
@@ -257,6 +326,7 @@ public struct TavilyExtractRequest: Encodable, Sendable {
     case extractDepth = "extract_depth"
     case includeImages = "include_images"
     case includeFavicon = "include_favicon"
+    case includePublishedDate = "include_published_date"
     case includeUsage = "include_usage"
   }
 }
@@ -266,9 +336,11 @@ public struct TavilyExtractResult: Decodable, Equatable, Sendable {
   public let rawContent: String
   public let images: [String]?
   public let favicon: String?
+  public let publishedDate: String?
 
   enum CodingKeys: String, CodingKey {
     case url, images, favicon
+    case publishedDate = "published_date"
     case rawContent = "raw_content"
   }
 }

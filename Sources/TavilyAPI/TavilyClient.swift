@@ -9,6 +9,9 @@ import Foundation
 
 /// Authentication sent by the Tavily client.
 public enum TavilyAuth: Hashable, Sendable {
+  /// Free, rate-limited Search and Extract with no bearer credentials.
+  case keyless
+
   /// Suitable for local development and simulators. Never ship an API key in
   /// an app bundle: it can be extracted by anyone who downloads the app.
   // Annotate the call site only; proxy-only clients produce no warning.
@@ -26,13 +29,14 @@ public enum TavilyAuth: Hashable, Sendable {
   case proxied(headers: [String: String])
 }
 
-/// A dependency-free client for Tavily Search, Extract, Map, Crawl, and Research.
+/// A dependency-free client for Tavily Search, Extract, Map, Crawl, Research and Usage.
 public struct TavilyClient: @unchecked Sendable {
   public static let defaultBaseURL = URL(string: "https://api.tavily.com")!
 
   public let baseURL: URL
   public let headers: [String: String]
   private let session: URLSession
+  private let isKeyless: Bool
 
   public init(
     auth: TavilyAuth,
@@ -50,8 +54,14 @@ public struct TavilyClient: @unchecked Sendable {
       throw TavilyAPIError.invalidRequest("timeout must be greater than zero")
     }
 
+    if auth == .keyless, baseURL.user != nil || baseURL.password != nil {
+      throw TavilyAPIError.invalidBaseURL(baseURL)
+    }
+    isKeyless = auth == .keyless
     var headers: [String: String]
     switch auth {
+    case .keyless:
+      headers = ["X-Tavily-Access-Mode": "keyless"]
     case .apiKey(let key):
       guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         throw TavilyAPIError.missingCredential
@@ -66,7 +76,14 @@ public struct TavilyClient: @unchecked Sendable {
 
     self.baseURL = baseURL
     self.headers = headers
-    let configuration = sessionConfiguration ?? .ephemeral
+    let configuration = (sessionConfiguration?.copy() as? URLSessionConfiguration) ?? .ephemeral
+    if isKeyless {
+      // A bearer header would override keyless mode and spend the caller's credits.
+      configuration.httpAdditionalHeaders = configuration.httpAdditionalHeaders?.filter {
+        !["authorization", "x-tavily-access-mode"].contains(String(describing: $0.key).lowercased())
+      }
+      configuration.urlCredentialStorage = nil
+    }
     configuration.timeoutIntervalForRequest = timeout
     configuration.timeoutIntervalForResource = timeout
     self.session = URLSession(
@@ -74,6 +91,20 @@ public struct TavilyClient: @unchecked Sendable {
       delegate: TavilySameOriginRedirectDelegate(),
       delegateQueue: nil
     )
+  }
+
+  /// Retrieve key and account credits. The optional project ID is set on the client.
+  public func usage() async throws -> TavilyUsageResponse {
+    try requireAuthenticatedAccess("usage")
+    var request = baseRequest(url: endpointURL("usage"))
+    request.httpMethod = "GET"
+    return try await execute(request, expecting: [200])
+  }
+
+  private func requireAuthenticatedAccess(_ endpoint: String) throws {
+    if isKeyless {
+      throw TavilyAPIError.invalidRequest("Keyless access does not support /\(endpoint)")
+    }
   }
 
   public func search(_ request: TavilySearchRequest) async throws -> TavilySearchResponse {
@@ -112,6 +143,7 @@ public struct TavilyClient: @unchecked Sendable {
     requestID: String,
     includeUsage: Bool = false
   ) async throws -> TavilyResearchStatus {
+    try requireAuthenticatedAccess("research")
     guard
       requestID.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil
     else {
@@ -220,7 +252,14 @@ public struct TavilyClient: @unchecked Sendable {
 
   public func makeURLRequest(_ request: TavilySearchRequest) throws -> URLRequest {
     try validate(request)
-    return try postRequest(request, endpoint: "search")
+    // Resolve defaults at send time so toggling autoParameters on a mutable
+    // request leaves only explicit choices in the automatic search payload.
+    var payload = request
+    if !request.autoParameters {
+      payload.searchDepth = request.searchDepth
+      payload.topic = request.topic
+    }
+    return try postRequest(payload, endpoint: "search")
   }
 
   public func makeURLRequest(_ request: TavilyExtractRequest) throws -> URLRequest {
@@ -248,6 +287,9 @@ public struct TavilyClient: @unchecked Sendable {
     endpoint: String,
     acceptSSE: Bool = false
   ) throws -> URLRequest {
+    if endpoint != "search" && endpoint != "extract" {
+      try requireAuthenticatedAccess(endpoint)
+    }
     var request = baseRequest(url: endpointURL(endpoint))
     request.httpMethod = "POST"
     request.setValue(
@@ -299,6 +341,11 @@ public struct TavilyClient: @unchecked Sendable {
     }
     guard statusCodes.contains(response.statusCode) else {
       let envelope = try? JSONDecoder().decode(TavilyErrorEnvelope.self, from: body)
+      if let delay = retryDelay(response.value(forHTTPHeaderField: "Retry-After")) {
+        throw TavilyAPIError.retryAfter(
+          statusCode: response.statusCode, seconds: delay,
+          message: envelope?.detail?.message, requestID: envelope?.requestID)
+      }
       throw TavilyAPIError.httpError(
         statusCode: response.statusCode,
         message: envelope?.detail?.message,
@@ -307,8 +354,22 @@ public struct TavilyClient: @unchecked Sendable {
     }
   }
 
+  private static func retryDelay(_ header: String?) -> TimeInterval? {
+    guard let value = header?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+    if let seconds = UInt(value) { return TimeInterval(seconds) }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+    guard let date = formatter.date(from: value) else { return nil }
+    return max(0, ceil(date.timeIntervalSinceNow))
+  }
+
   private func validate(_ request: TavilySearchRequest) throws {
     try validateNonempty(request.query, name: "query")
+    if let age = request.maxAgeHours, !(-1...720).contains(age) {
+      throw TavilyAPIError.invalidRequest("maxAgeHours must be between -1 and 720")
+    }
     guard (1...3).contains(request.chunksPerSource) else {
       throw TavilyAPIError.invalidRequest("chunksPerSource must be between 1 and 3")
     }

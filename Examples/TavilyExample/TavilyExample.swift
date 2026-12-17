@@ -15,7 +15,7 @@
       let prompt = CommandLine.arguments.dropFirst().joined(separator: " ")
       guard !prompt.isEmpty else {
         print(
-          "Usage: NEBIUS_API_KEY=<key> TAVILY_API_KEY=<key> swift run TavilyExample <prompt>"
+          "Usage: NEBIUS_API_KEY=<key> [TAVILY_API_KEY=<key>] swift run TavilyExample <prompt>"
         )
         return
       }
@@ -25,9 +25,8 @@
         name: .nemotron35Lightning,
         auth: .apiKey(environment["NEBIUS_API_KEY"] ?? "")
       )
-      let tavily = try TavilyClient(
-        auth: .apiKey(environment["TAVILY_API_KEY"] ?? "")
-      )
+      let auth = environment["TAVILY_API_KEY"].map { TavilyAuth.apiKey($0) } ?? .keyless
+      let tavily = try TavilyClient(auth: auth)
       let session = LanguageModelSession(
         model: model,
         tools: [
