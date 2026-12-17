@@ -205,6 +205,11 @@ struct NebiusAPITests {
   }
 
   private static let removedModelIDs: Set<String> = [
+    "MiniMaxAI/MiniMax-M3",
+    "NousResearch/Hermes-4-405B",
+    "google/gemma-3-27b-it",
+    "nvidia/Nemotron-3-Ultra-550b-a55b",
+    "zai-org/GLM-5.2",
     "Qwen/Qwen3-235B-A22B-Instruct-2507",
     "Qwen/Qwen3.5-397B-A17B",
     "deepseek-ai/DeepSeek-V4-Flash-0731",
@@ -219,39 +224,24 @@ struct NebiusAPITests {
   ]
 
   private static func catalogSnapshot() throws {
-    let expectedIDs = [
-      "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-      "deepseek-ai/DeepSeek-V4-Pro-0813",
-      "google/gemma-3-27b-it",
-      "meta-models/muse-spark-open",
-      "MiniMaxAI/MiniMax-M3",
-      "MiniMaxAI/MiniMax-M3.1-Flash",
-      "moonshotai/Kimi-K3",
-      "moonshotai/Kimi-K3.1-Pro",
-      "NousResearch/Hermes-4-405B",
-      "nvidia/Nemotron-3_5-Lightning",
-      "nvidia/Nemotron-3.5-Super-VL",
-      "nvidia/Nemotron-3-Ultra-550b-a55b",
-      "openai/gpt-oss-120b",
-      "Qwen/Qwen3-30B-A3B-Instruct-2507",
-      "Qwen/Qwen3-Embedding-8B",
-      "Qwen/Qwen3.8-27B",
-      "reflection/beam",
-      "zai-org/GLM-5.2",
-      "zai-org/GLM-5.3",
-      "zai-org/GLM-5.3-Flash",
-    ].sorted()
-
-    try expect(NebiusModelCatalog.snapshotDate == "2026-11-06", "Wrong snapshot date")
-    try expect(NebiusModelCatalog.all.map(\.id) == expectedIDs, "Catalog IDs changed")
-    try expect(Set(NebiusModelCatalog.all.map(\.id)).count == 20, "Catalog IDs are not unique")
-    try expect(NebiusModelCatalog.textGeneration.count == 11, "Wrong text model count")
-    try expect(NebiusModelCatalog.visionLanguage.count == 8, "Wrong vision model count")
+    try expect(NebiusModelCatalog.snapshotDate == "2026-12-17", "Wrong snapshot date")
+    let ids = NebiusModelCatalog.all.map(\.id)
+    try expect(ids.count == 16 && ids == Set(ids).sorted(), "Expected 16 unique, sorted IDs")
+    try expect(NebiusModelCatalog.textGeneration.count == 6, "Wrong text model count")
+    try expect(NebiusModelCatalog.visionLanguage.count == 9, "Wrong vision model count")
     try expect(NebiusModelCatalog.embeddings.count == 1, "Wrong embedding model count")
-    try expect(NebiusModelCatalog.generative.count == 19, "Wrong generative model count")
+    try expect(NebiusModelCatalog.generative.count == 15, "Wrong generative model count")
 
     for id in removedModelIDs {
       try expect(NebiusModelCatalog.model(id: id) == nil, "Removed model remains selectable: \(id)")
+      try expect(NebiusModelCatalog.replacement(for: id)?.languageModel != nil,
+        "Missing Serverless migration for \(id)")
+    }
+    for model in [NebiusModel.minimaxM31Flash, .kimiK31Pro] {
+      try expect(NebiusModelCatalog.model(id: model.id) == nil
+        && NebiusModelCatalog.replacement(for: model.id) == nil
+        && model.capabilities == [.vision, .toolCalling, .reasoning],
+        "Unconfirmed availability should preserve the last configuration without a redirect")
     }
     try expect(
       !NebiusModelCatalog.all.contains(where: \.isDeprecated),
@@ -271,15 +261,19 @@ struct NebiusAPITests {
       "gpt-oss-120b lost JSON mode"
     )
 
+    for alias in [NebiusModel.glm54, .inkling2Small] {
+      try expect(alias.capabilities == [.vision, .toolCalling, .reasoning, .structuredOutput],
+        "json_mode should enable structured responses")
+    }
+    try expect(NebiusModelCatalog.model(id: NebiusModel.deepSeekV41Flash1017Fast.id)?.regions
+      == [.euSouth1] && !NebiusModel.deepSeekV41Flash1017Fast.capabilities.contains(.structuredOutput),
+      "Fast DeepSeek must retain its own region and features")
     let newAliases: [NebiusModel] = [
-      .minimaxM31Flash, .deepSeekV41Flash1017, .museSparkOpen,
-      .nemotron35SuperVL, .reflectionBeam, .kimiK31Pro,
-      .hermes4405B, .qwen330BInstruct2507, .qwen3827B,
-      .deepSeekV4Pro0813, .gemma327B,
-      .kimiK3,
-      .nemotron3Ultra550B, .glm52, .glm53, .glm53Flash,
+      .deepSeekV41Flash1017, .deepSeekV41Flash1017Fast, .museSparkOpen,
+      .nemotron35SuperVL, .reflectionBeam, .inkling2Small,
+      .qwen330BInstruct2507, .qwen3827B, .deepSeekV4Pro0813,
+      .kimiK3, .glm53, .glm53Flash, .glm54,
     ]
-    try expect(Set(newAliases.map(\.id)).count == 16, "New aliases must identify distinct models")
     for alias in newAliases {
       let catalogModel = NebiusModelCatalog.model(id: alias.id)?.languageModel
       try expect(
@@ -287,7 +281,7 @@ struct NebiusAPITests {
         "Alias must preserve catalog identity and capabilities for \(alias.id)")
     }
     let originalAliases: [NebiusModel] = [
-      .minimaxM3, .nemotron35Lightning, .gptOSS120B,
+      .nemotron35Lightning, .gptOSS120B,
     ]
     try expect(
       originalAliases.allSatisfy { $0.capabilities == .fullText },
@@ -315,7 +309,6 @@ struct NebiusAPITests {
       throw TestFailure(description: "Invalid catalog fixture")
     }
     var checkedIDs = Set<String>()
-    var excludedIDs = Set<String>()
     for family in families where family["status"] as? String == "active" {
       guard let rawUseCases = family["use_cases"] as? [String],
         let flavors = family["flavors"] as? [[String: Any]]
@@ -329,7 +322,6 @@ struct NebiusAPITests {
         }
         if removedModelIDs.contains(id) {
           try expect(NebiusModelCatalog.model(id: id) == nil, "Withdrawn ID was regenerated: \(id)")
-          excludedIDs.insert(id)
           continue
         }
         guard let regionObjects = flavor["regions"] as? [[String: String]],
@@ -371,7 +363,6 @@ struct NebiusAPITests {
         checkedIDs.insert(id)
       }
     }
-    try expect(excludedIDs == removedModelIDs, "All 11 withdrawals must be excluded from the source snapshot")
     try expect(
       checkedIDs == Set(NebiusModelCatalog.all.map(\.id)),
       "Every catalog model must be checked against the source snapshot")

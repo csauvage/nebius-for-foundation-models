@@ -23,6 +23,7 @@ public struct NebiusCatalogModel: Hashable, Sendable, Identifiable {
     case functionCalling = "function_calling"
     case image
     case imageToText = "image2text"
+    case jsonMode = "json_mode"
     case multilabelClassification = "multilabel classification"
     case multilingual
     case pairClassification = "pair classification"
@@ -38,6 +39,7 @@ public struct NebiusCatalogModel: Hashable, Sendable, Identifiable {
   /// A deployment region advertised in the public model catalog.
   public enum Region: String, Codable, CaseIterable, Hashable, Sendable {
     case euNorth1 = "eu-north1"
+    case euSouth1 = "eu-south1"
     case euWest2 = "eu-west2"
     case ukSouth1 = "uk-south1"
     case usCentral1 = "us-central1"

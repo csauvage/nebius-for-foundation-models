@@ -7,63 +7,12 @@ import Foundation
 
 /// The public Token Factory catalog with announced Serverless withdrawals excluded.
 public enum NebiusModelCatalog {
-  public static let snapshotDate = "2026-11-06"
+  public static let snapshotDate = "2026-12-17"
   public static let sourceURL = URL(
     string: "https://tokenfactory.nebius.com/api/public/models_info"
   )!
 
   public static let all: [NebiusCatalogModel] = [
-    NebiusCatalogModel(
-      id: "MiniMaxAI/MiniMax-M3",
-      name: "MiniMax-M3",
-      vendor: "MiniMaxAI",
-      modality: .textToText,
-      description: "MiniMax-M3 is a 428B MoE reasoning model with 1M context, served on B200 via vLLM with EAGLE3 speculative decoding.",
-      contextWindow: 1_048_576,
-      inputPricePerMillionTokens: 0.3,
-      outputPricePerMillionTokens: 1.2,
-      tokensPerSecond: 248,
-      quantization: "fp4",
-      tags: [],
-      useCases: [.dedicatedEndpoint, .text, .reasoning, .functionCalling, .code, .contextAndRAG, .image, .video, .responsesAPI],
-      regions: [.usCentral1],
-      capabilities: [.vision, .toolCalling, .reasoning],
-      isDeprecated: false
-    ),
-    NebiusCatalogModel(
-      id: "MiniMaxAI/MiniMax-M3.1-Flash",
-      name: "MiniMax-M3.1-Flash",
-      vendor: "minimaxai",
-      modality: .imageToText,
-      description: "MiniMax-M3.1-Flash is a native multimodal mixture-of-experts model for coding, agentic workflows, computer use, and cybersecurity. It supports text, image, and video inputs with a context window of up to 1M tokens.",
-      contextWindow: 1_048_576,
-      inputPricePerMillionTokens: 0.15,
-      outputPricePerMillionTokens: 0.6,
-      tokensPerSecond: 25,
-      quantization: "fp4",
-      tags: [],
-      useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .responsesAPI, .reasoning],
-      regions: [.usNorth1],
-      capabilities: [.vision, .toolCalling, .reasoning],
-      isDeprecated: false
-    ),
-    NebiusCatalogModel(
-      id: "NousResearch/Hermes-4-405B",
-      name: "Hermes-4-405B",
-      vendor: "NousResearch",
-      modality: .textToText,
-      description: "Hybrid-reasoning model trained on verified CoT traces for strong math, coding, and step-by-step reliability.",
-      contextWindow: 131_072,
-      inputPricePerMillionTokens: 1,
-      outputPricePerMillionTokens: 3,
-      tokensPerSecond: 20,
-      quantization: "fp8",
-      tags: ["128K context", "JSON mode"],
-      useCases: [.text, .code, .complexWriting, .contextAndRAG, .functionCalling, .reasoning, .summarization, .responsesAPI],
-      regions: [.euNorth1],
-      capabilities: [.toolCalling, .reasoning, .structuredOutput],
-      isDeprecated: false
-    ),
     NebiusCatalogModel(
       id: "Qwen/Qwen3-30B-A3B-Instruct-2507",
       name: "Qwen3-30B-A3B-Instruct-2507",
@@ -142,7 +91,7 @@ public enum NebiusModelCatalog {
       inputPricePerMillionTokens: 0.3,
       outputPricePerMillionTokens: 1.2,
       tokensPerSecond: 738,
-      quantization: "fp8",
+      quantization: "fp4",
       tags: [],
       useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .reasoning, .responsesAPI],
       regions: [.usNorth1],
@@ -150,20 +99,20 @@ public enum NebiusModelCatalog {
       isDeprecated: false
     ),
     NebiusCatalogModel(
-      id: "google/gemma-3-27b-it",
-      name: "Gemma-3-27b-it",
-      vendor: "google",
-      modality: .textToText,
-      description: "Google’s mid-size model optimized for high-quality instruction following, coding, and multilingual performance.",
-      contextWindow: 110_000,
-      inputPricePerMillionTokens: 0.1,
-      outputPricePerMillionTokens: 0.3,
-      tokensPerSecond: 20,
+      id: "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+      name: "DeepSeek V4.1 Flash 1017 fast",
+      vendor: "deepseek",
+      modality: .imageToText,
+      description: "DeepSeek’s multimodal Flash model for reasoning, coding and tool-driven workflows, with text and image input and text output.",
+      contextWindow: 1_048_576,
+      inputPricePerMillionTokens: 0.6,
+      outputPricePerMillionTokens: 2.4,
+      tokensPerSecond: 826.75,
       quantization: "fp8",
-      tags: ["131K context"],
-      useCases: [.text, .image, .functionCalling],
-      regions: [.euNorth1],
-      capabilities: [.vision, .toolCalling],
+      tags: [],
+      useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .reasoning, .responsesAPI],
+      regions: [.euSouth1],
+      capabilities: [.vision, .toolCalling, .reasoning],
       isDeprecated: false
     ),
     NebiusCatalogModel(
@@ -201,40 +150,6 @@ public enum NebiusModelCatalog {
       isDeprecated: false
     ),
     NebiusCatalogModel(
-      id: "moonshotai/Kimi-K3.1-Pro",
-      name: "Kimi-K3.1-Pro",
-      vendor: "moonshotai",
-      modality: .imageToText,
-      description: "Moonshot AI’s open-weight multimodal mixture-of-experts model for reasoning, coding and agentic tool use. It accepts text and images and generates text, with a 1M-token context window, 2.8T total parameters and 104B active parameters.",
-      contextWindow: 1_048_576,
-      inputPricePerMillionTokens: 2,
-      outputPricePerMillionTokens: 10,
-      tokensPerSecond: 195,
-      quantization: "fp4",
-      tags: [],
-      useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .reasoning, .responsesAPI],
-      regions: [.usNorth1],
-      capabilities: [.vision, .toolCalling, .reasoning],
-      isDeprecated: false
-    ),
-    NebiusCatalogModel(
-      id: "nvidia/Nemotron-3-Ultra-550b-a55b",
-      name: "Nemotron-3-Ultra-550b-a55b",
-      vendor: "nvidia",
-      modality: .textToText,
-      description: "Nemotron 3 Ultra is a 550B hybrid MoE model from NVIDIA, optimized for the most demanding multi-agent AI and complex reasoning tasks.",
-      contextWindow: 1_048_576,
-      inputPricePerMillionTokens: 1,
-      outputPricePerMillionTokens: 3,
-      tokensPerSecond: 523,
-      quantization: "fp4",
-      tags: [],
-      useCases: [.dedicatedEndpoint, .text, .summarization, .contextAndRAG, .code, .reasoning, .functionCalling, .complexWriting, .responsesAPI],
-      regions: [.usCentral1],
-      capabilities: [.toolCalling, .reasoning],
-      isDeprecated: false
-    ),
-    NebiusCatalogModel(
       id: "nvidia/Nemotron-3.5-Super-VL",
       name: "Nemotron 3.5 Super VL",
       vendor: "nvidia",
@@ -244,7 +159,7 @@ public enum NebiusModelCatalog {
       inputPricePerMillionTokens: 0.3,
       outputPricePerMillionTokens: 0.9,
       tokensPerSecond: 282.4,
-      quantization: "bf16",
+      quantization: "fp4",
       tags: [],
       useCases: [.dedicatedEndpoint, .text, .image, .video, .code, .functionCalling, .reasoning, .responsesAPI, .contextAndRAG, .imageToText],
       regions: [.usNorth1],
@@ -303,20 +218,20 @@ public enum NebiusModelCatalog {
       isDeprecated: false
     ),
     NebiusCatalogModel(
-      id: "zai-org/GLM-5.2",
-      name: "GLM-5.2",
-      vendor: "zai-org",
-      modality: .textToText,
-      description: "Zhipu AI's latest flagship multimodal model with strong bilingual (Chinese-English) reasoning, long-context understanding, advanced tool use, and agent-oriented capabilities.",
+      id: "thinkingmachines/Inkling-2-Small",
+      name: "Inkling-2-Small",
+      vendor: "thinkingmachines",
+      modality: .imageToText,
+      description: "Thinking Machines Lab's multimodal model. It accepts text and images and generates text, with a 1M-token context window and 594B total parameters.",
       contextWindow: 1_048_576,
-      inputPricePerMillionTokens: 1.4,
-      outputPricePerMillionTokens: 4.4,
-      tokensPerSecond: 25,
+      inputPricePerMillionTokens: 0.3,
+      outputPricePerMillionTokens: 1,
+      tokensPerSecond: 130,
       quantization: "fp4",
       tags: [],
-      useCases: [.dedicatedEndpoint, .text, .code, .functionCalling, .reasoning, .contextAndRAG],
-      regions: [.ukSouth1],
-      capabilities: [.toolCalling, .reasoning],
+      useCases: [.dedicatedEndpoint, .text, .image, .functionCalling, .reasoning, .jsonMode, .responsesAPI],
+      regions: [.euWest2],
+      capabilities: [.vision, .toolCalling, .reasoning, .structuredOutput],
       isDeprecated: false
     ),
     NebiusCatalogModel(
@@ -352,6 +267,23 @@ public enum NebiusModelCatalog {
       regions: [.usNorth1],
       capabilities: [.vision, .toolCalling, .reasoning],
       isDeprecated: false
+    ),
+    NebiusCatalogModel(
+      id: "zai-org/GLM-5.4",
+      name: "GLM-5.4",
+      vendor: "zai-org",
+      modality: .imageToText,
+      description: "GLM-5.4 is Z.ai's reasoning model for multi-step software engineering. Its 1M-token context window lets it work with source code, test output, and tool results together. It supports function calling and schema-constrained JSON for code review and debugging workflows.\nThe GLM-5.3 licensing applies until Z.ai publishes a public GLM-5.4 license.",
+      contextWindow: 1_048_576,
+      inputPricePerMillionTokens: 1.4,
+      outputPricePerMillionTokens: 4.4,
+      tokensPerSecond: 25,
+      quantization: "fp8",
+      tags: [],
+      useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .reasoning, .contextAndRAG, .jsonMode, .responsesAPI],
+      regions: [.euSouth1],
+      capabilities: [.vision, .toolCalling, .reasoning, .structuredOutput],
+      isDeprecated: false
     )
   ]
 
@@ -365,48 +297,41 @@ public enum NebiusModelCatalog {
   }
 
   // Migration metadata only; these IDs are never selectable catalog entries.
-  static let removedModelReplacements: [String: String] = [
-    "Qwen/Qwen3-235B-A22B-Instruct-2507": "Qwen/Qwen3-30B-A3B-Instruct-2507",
-    "Qwen/Qwen3.5-397B-A17B": "Qwen/Qwen3.8-27B",
-    "deepseek-ai/DeepSeek-V4-Flash-0731": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "deepseek-ai/DeepSeek-V4-Pro": "deepseek-ai/DeepSeek-V4-Pro-0813",
-    "deepseek-ai/DeepSeek-V4.1-Flash": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "moonshotai/Kimi-K2.6": "moonshotai/Kimi-K3",
-    "moonshotai/Kimi-K2.7-Code": "moonshotai/Kimi-K3",
-    "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B": "nvidia/Nemotron-3_5-Lightning",
-    "nvidia/nemotron-3-super-120b-a12b": "nvidia/Nemotron-3.5-Super-VL",
-    "openbmb/MiniCPM-V-4_5": "nvidia/Nemotron-3.5-Super-VL",
-    "zai-org/GLM-5.1": "zai-org/GLM-5.3",
+  static let withdrawals: [String: (replacement: String, date: String)] = [
+    "MiniMaxAI/MiniMax-M3": ("nvidia/Nemotron-3.5-Super-VL", "2026-12-21"),
+    "NousResearch/Hermes-4-405B": ("zai-org/GLM-5.3-Flash", "2026-12-21"),
+    "Qwen/Qwen3-235B-A22B-Instruct-2507": ("Qwen/Qwen3-30B-A3B-Instruct-2507", "2026-11-09"),
+    "Qwen/Qwen3.5-397B-A17B": ("Qwen/Qwen3.8-27B", "2026-11-09"),
+    "deepseek-ai/DeepSeek-V4-Flash-0731": ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "2026-11-09"),
+    "deepseek-ai/DeepSeek-V4-Pro": ("deepseek-ai/DeepSeek-V4-Pro-0813", "2026-11-09"),
+    "deepseek-ai/DeepSeek-V4.1-Flash": ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "2026-11-09"),
+    "google/gemma-3-27b-it": ("zai-org/GLM-5.3-Flash", "2026-12-21"),
+    "moonshotai/Kimi-K2.6": ("moonshotai/Kimi-K3", "2026-11-09"),
+    "moonshotai/Kimi-K2.7-Code": ("moonshotai/Kimi-K3", "2026-11-09"),
+    "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B": ("nvidia/Nemotron-3_5-Lightning", "2026-12-21"),
+    "nvidia/Nemotron-3-Ultra-550b-a55b": ("nvidia/Nemotron-3.5-Super-VL", "2026-12-21"),
+    "nvidia/nemotron-3-super-120b-a12b": ("nvidia/Nemotron-3.5-Super-VL", "2026-12-21"),
+    "openbmb/MiniCPM-V-4_5": ("nvidia/Nemotron-3.5-Super-VL", "2026-11-09"),
+    "zai-org/GLM-5.1": ("zai-org/GLM-5.3", "2026-11-09"),
+    "zai-org/GLM-5.2": ("zai-org/GLM-5.4", "2026-12-21"),
   ]
 
+  /// Suggested Serverless migration for a saved ID. Never reroutes a request.
+  public static func replacement(for id: String) -> NebiusCatalogModel? {
+    guard let withdrawal = withdrawals[id] else { return nil }
+    return model(id: withdrawal.replacement)
+  }
+
   static func removalMessage(for id: String) -> String? {
-    guard let replacement = removedModelReplacements[id] else { return nil }
-    return "\(id) was removed from the package catalog ahead of the 2026-11-09 Serverless shutdown. "
-      + "Use \(replacement) for Serverless. Dedicated Endpoints are unaffected."
+    guard let withdrawal = withdrawals[id] else { return nil }
+    return "\(id) was removed from the package catalog for the \(withdrawal.date) Serverless shutdown. "
+      + "Use \(withdrawal.replacement) for Serverless. Dedicated Endpoints are unaffected."
   }
 }
 
 // Typed constants for every generative model. Availability annotations
 // reflect the provider's deprecation flags in this snapshot.
 extension NebiusModel {
-  /// MiniMaxAI/MiniMax-M3
-  public static let minimaxM3 = NebiusModel(
-    modelID: "MiniMaxAI/MiniMax-M3",
-    capabilities: .fullText
-  )
-
-  /// MiniMaxAI/MiniMax-M3.1-Flash
-  public static let minimaxM31Flash = NebiusModel(
-    modelID: "MiniMaxAI/MiniMax-M3.1-Flash",
-    capabilities: [.vision, .toolCalling, .reasoning]
-  )
-
-  /// NousResearch/Hermes-4-405B
-  public static let hermes4405B = NebiusModel(
-    modelID: "NousResearch/Hermes-4-405B",
-    capabilities: [.toolCalling, .reasoning, .structuredOutput]
-  )
-
   /// Qwen/Qwen3-30B-A3B-Instruct-2507
   public static let qwen330BInstruct2507 = NebiusModel(
     modelID: "Qwen/Qwen3-30B-A3B-Instruct-2507",
@@ -431,10 +356,10 @@ extension NebiusModel {
     capabilities: [.vision, .toolCalling, .reasoning]
   )
 
-  /// google/gemma-3-27b-it
-  public static let gemma327B = NebiusModel(
-    modelID: "google/gemma-3-27b-it",
-    capabilities: [.vision, .toolCalling]
+  /// deepseek-ai/DeepSeek-V4.1-Flash-1017-fast
+  public static let deepSeekV41Flash1017Fast = NebiusModel(
+    modelID: "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+    capabilities: [.vision, .toolCalling, .reasoning]
   )
 
   /// meta-models/muse-spark-open
@@ -447,18 +372,6 @@ extension NebiusModel {
   public static let kimiK3 = NebiusModel(
     modelID: "moonshotai/Kimi-K3",
     capabilities: [.vision, .toolCalling, .reasoning]
-  )
-
-  /// moonshotai/Kimi-K3.1-Pro
-  public static let kimiK31Pro = NebiusModel(
-    modelID: "moonshotai/Kimi-K3.1-Pro",
-    capabilities: [.vision, .toolCalling, .reasoning]
-  )
-
-  /// nvidia/Nemotron-3-Ultra-550b-a55b
-  public static let nemotron3Ultra550B = NebiusModel(
-    modelID: "nvidia/Nemotron-3-Ultra-550b-a55b",
-    capabilities: [.toolCalling, .reasoning]
   )
 
   /// nvidia/Nemotron-3.5-Super-VL
@@ -485,10 +398,10 @@ extension NebiusModel {
     capabilities: [.toolCalling, .reasoning]
   )
 
-  /// zai-org/GLM-5.2
-  public static let glm52 = NebiusModel(
-    modelID: "zai-org/GLM-5.2",
-    capabilities: [.toolCalling, .reasoning]
+  /// thinkingmachines/Inkling-2-Small
+  public static let inkling2Small = NebiusModel(
+    modelID: "thinkingmachines/Inkling-2-Small",
+    capabilities: [.vision, .toolCalling, .reasoning, .structuredOutput]
   )
 
   /// zai-org/GLM-5.3
@@ -503,70 +416,118 @@ extension NebiusModel {
     capabilities: [.vision, .toolCalling, .reasoning]
   )
 
+  /// zai-org/GLM-5.4
+  public static let glm54 = NebiusModel(
+    modelID: "zai-org/GLM-5.4",
+    capabilities: [.vision, .toolCalling, .reasoning, .structuredOutput]
+  )
+
+  /// Last known configuration. Verify availability before using this ID.
+  public static let minimaxM31Flash = NebiusModel(
+    modelID: "MiniMaxAI/MiniMax-M3.1-Flash",
+    capabilities: [.vision, .toolCalling, .reasoning]
+  )
+
+  /// Last known configuration. Verify availability before using this ID.
+  public static let kimiK31Pro = NebiusModel(
+    modelID: "moonshotai/Kimi-K3.1-Pro",
+    capabilities: [.vision, .toolCalling, .reasoning]
+  )
+
   // Unavailable migration declarations provide Xcode errors and replacement fix-its.
+  /// Removed from the selectable catalog; migrate to `.nemotron35SuperVL`.
+  @available(*, unavailable, renamed: "nemotron35SuperVL", message: "MiniMaxAI/MiniMax-M3 was removed for the 2026-12-21 Serverless shutdown. Use .nemotron35SuperVL (nvidia/Nemotron-3.5-Super-VL).")
+  public static var minimaxM3: NebiusModel {
+    fatalError("Removed model cannot be selected")
+  }
+
+  /// Removed from the selectable catalog; migrate to `.glm53Flash`.
+  @available(*, unavailable, renamed: "glm53Flash", message: "NousResearch/Hermes-4-405B was removed for the 2026-12-21 Serverless shutdown. Use .glm53Flash (zai-org/GLM-5.3-Flash).")
+  public static var hermes4405B: NebiusModel {
+    fatalError("Removed model cannot be selected")
+  }
+
   /// Removed from the selectable catalog; migrate to `.qwen330BInstruct2507`.
-  @available(*, unavailable, renamed: "qwen330BInstruct2507", message: "Qwen/Qwen3-235B-A22B-Instruct-2507 was removed ahead of the 2026-11-09 Serverless shutdown. Use .qwen330BInstruct2507 (Qwen/Qwen3-30B-A3B-Instruct-2507).")
+  @available(*, unavailable, renamed: "qwen330BInstruct2507", message: "Qwen/Qwen3-235B-A22B-Instruct-2507 was removed for the 2026-11-09 Serverless shutdown. Use .qwen330BInstruct2507 (Qwen/Qwen3-30B-A3B-Instruct-2507).")
   public static var qwen3235BInstruct2507: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.qwen3827B`.
-  @available(*, unavailable, renamed: "qwen3827B", message: "Qwen/Qwen3.5-397B-A17B was removed ahead of the 2026-11-09 Serverless shutdown. Use .qwen3827B (Qwen/Qwen3.8-27B).")
+  @available(*, unavailable, renamed: "qwen3827B", message: "Qwen/Qwen3.5-397B-A17B was removed for the 2026-11-09 Serverless shutdown. Use .qwen3827B (Qwen/Qwen3.8-27B).")
   public static var qwen35Large: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.deepSeekV41Flash1017`.
-  @available(*, unavailable, renamed: "deepSeekV41Flash1017", message: "deepseek-ai/DeepSeek-V4-Flash-0731 was removed ahead of the 2026-11-09 Serverless shutdown. Use .deepSeekV41Flash1017 (deepseek-ai/DeepSeek-V4.1-Flash-1017).")
+  @available(*, unavailable, renamed: "deepSeekV41Flash1017", message: "deepseek-ai/DeepSeek-V4-Flash-0731 was removed for the 2026-11-09 Serverless shutdown. Use .deepSeekV41Flash1017 (deepseek-ai/DeepSeek-V4.1-Flash-1017).")
   public static var deepSeekV4Flash0731: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.deepSeekV4Pro0813`.
-  @available(*, unavailable, renamed: "deepSeekV4Pro0813", message: "deepseek-ai/DeepSeek-V4-Pro was removed ahead of the 2026-11-09 Serverless shutdown. Use .deepSeekV4Pro0813 (deepseek-ai/DeepSeek-V4-Pro-0813).")
+  @available(*, unavailable, renamed: "deepSeekV4Pro0813", message: "deepseek-ai/DeepSeek-V4-Pro was removed for the 2026-11-09 Serverless shutdown. Use .deepSeekV4Pro0813 (deepseek-ai/DeepSeek-V4-Pro-0813).")
   public static var deepSeekV4Pro: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.deepSeekV41Flash1017`.
-  @available(*, unavailable, renamed: "deepSeekV41Flash1017", message: "deepseek-ai/DeepSeek-V4.1-Flash was removed ahead of the 2026-11-09 Serverless shutdown. Use .deepSeekV41Flash1017 (deepseek-ai/DeepSeek-V4.1-Flash-1017).")
+  @available(*, unavailable, renamed: "deepSeekV41Flash1017", message: "deepseek-ai/DeepSeek-V4.1-Flash was removed for the 2026-11-09 Serverless shutdown. Use .deepSeekV41Flash1017 (deepseek-ai/DeepSeek-V4.1-Flash-1017).")
   public static var deepSeekV41Flash: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
+  /// Removed from the selectable catalog; migrate to `.glm53Flash`.
+  @available(*, unavailable, renamed: "glm53Flash", message: "google/gemma-3-27b-it was removed for the 2026-12-21 Serverless shutdown. Use .glm53Flash (zai-org/GLM-5.3-Flash).")
+  public static var gemma327B: NebiusModel {
+    fatalError("Removed model cannot be selected")
+  }
+
   /// Removed from the selectable catalog; migrate to `.kimiK3`.
-  @available(*, unavailable, renamed: "kimiK3", message: "moonshotai/Kimi-K2.6 was removed ahead of the 2026-11-09 Serverless shutdown. Use .kimiK3 (moonshotai/Kimi-K3).")
+  @available(*, unavailable, renamed: "kimiK3", message: "moonshotai/Kimi-K2.6 was removed for the 2026-11-09 Serverless shutdown. Use .kimiK3 (moonshotai/Kimi-K3).")
   public static var kimiK26: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.kimiK3`.
-  @available(*, unavailable, renamed: "kimiK3", message: "moonshotai/Kimi-K2.7-Code was removed ahead of the 2026-11-09 Serverless shutdown. Use .kimiK3 (moonshotai/Kimi-K3).")
+  @available(*, unavailable, renamed: "kimiK3", message: "moonshotai/Kimi-K2.7-Code was removed for the 2026-11-09 Serverless shutdown. Use .kimiK3 (moonshotai/Kimi-K3).")
   public static var kimiK27Code: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.nemotron35Lightning`.
-  @available(*, unavailable, renamed: "nemotron35Lightning", message: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B was removed ahead of the 2026-11-09 Serverless shutdown. Use .nemotron35Lightning (nvidia/Nemotron-3_5-Lightning).")
+  @available(*, unavailable, renamed: "nemotron35Lightning", message: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B was removed for the 2026-12-21 Serverless shutdown. Use .nemotron35Lightning (nvidia/Nemotron-3_5-Lightning).")
   public static var nemotron3Nano30B: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.nemotron35SuperVL`.
-  @available(*, unavailable, renamed: "nemotron35SuperVL", message: "nvidia/nemotron-3-super-120b-a12b was removed ahead of the 2026-11-09 Serverless shutdown. Use .nemotron35SuperVL (nvidia/Nemotron-3.5-Super-VL).")
+  @available(*, unavailable, renamed: "nemotron35SuperVL", message: "nvidia/Nemotron-3-Ultra-550b-a55b was removed for the 2026-12-21 Serverless shutdown. Use .nemotron35SuperVL (nvidia/Nemotron-3.5-Super-VL).")
+  public static var nemotron3Ultra550B: NebiusModel {
+    fatalError("Removed model cannot be selected")
+  }
+
+  /// Removed from the selectable catalog; migrate to `.nemotron35SuperVL`.
+  @available(*, unavailable, renamed: "nemotron35SuperVL", message: "nvidia/nemotron-3-super-120b-a12b was removed for the 2026-12-21 Serverless shutdown. Use .nemotron35SuperVL (nvidia/Nemotron-3.5-Super-VL).")
   public static var nemotron3Super120B: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.nemotron35SuperVL`.
-  @available(*, unavailable, renamed: "nemotron35SuperVL", message: "openbmb/MiniCPM-V-4_5 was removed ahead of the 2026-11-09 Serverless shutdown. Use .nemotron35SuperVL (nvidia/Nemotron-3.5-Super-VL).")
+  @available(*, unavailable, renamed: "nemotron35SuperVL", message: "openbmb/MiniCPM-V-4_5 was removed for the 2026-11-09 Serverless shutdown. Use .nemotron35SuperVL (nvidia/Nemotron-3.5-Super-VL).")
   public static var miniCPMV45: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 
   /// Removed from the selectable catalog; migrate to `.glm53`.
-  @available(*, unavailable, renamed: "glm53", message: "zai-org/GLM-5.1 was removed ahead of the 2026-11-09 Serverless shutdown. Use .glm53 (zai-org/GLM-5.3).")
+  @available(*, unavailable, renamed: "glm53", message: "zai-org/GLM-5.1 was removed for the 2026-11-09 Serverless shutdown. Use .glm53 (zai-org/GLM-5.3).")
   public static var glm51: NebiusModel {
+    fatalError("Removed model cannot be selected")
+  }
+
+  /// Removed from the selectable catalog; migrate to `.glm54`.
+  @available(*, unavailable, renamed: "glm54", message: "zai-org/GLM-5.2 was removed for the 2026-12-21 Serverless shutdown. Use .glm54 (zai-org/GLM-5.4).")
+  public static var glm52: NebiusModel {
     fatalError("Removed model cannot be selected")
   }
 }

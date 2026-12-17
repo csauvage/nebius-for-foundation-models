@@ -95,6 +95,7 @@ private struct UpdateNebiusModelCatalog {
     "function_calling": "functionCalling",
     "image": "image",
     "image2text": "imageToText",
+    "json_mode": "jsonMode",
     "multilabel classification": "multilabelClassification",
     "multilingual": "multilingual",
     "pair classification": "pairClassification",
@@ -109,6 +110,7 @@ private struct UpdateNebiusModelCatalog {
 
   private static let regionCases = [
     "eu-north1": "euNorth1",
+    "eu-south1": "euSouth1",
     "eu-west2": "euWest2",
     "uk-south1": "ukSouth1",
     "us-central1": "usCentral1",
@@ -130,6 +132,7 @@ private struct UpdateNebiusModelCatalog {
     "deepseek-ai/DeepSeek-V4-Pro-0813": "deepSeekV4Pro0813",
     "deepseek-ai/DeepSeek-V4.1-Flash": "deepSeekV41Flash",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepSeekV41Flash1017",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": "deepSeekV41Flash1017Fast",
     "google/gemma-3-27b-it": "gemma327B",
     "meta-models/muse-spark-open": "museSparkOpen",
     "moonshotai/Kimi-K2.6": "kimiK26",
@@ -144,6 +147,8 @@ private struct UpdateNebiusModelCatalog {
     "openai/gpt-oss-120b": "gptOSS120B",
     "openbmb/MiniCPM-V-4_5": "miniCPMV45",
     "reflection/beam": "reflectionBeam",
+    "thinkingmachines/Inkling-2-Small": "inkling2Small",
+    "zai-org/GLM-5.4": "glm54",
     "zai-org/GLM-5.1": "glm51",
     "zai-org/GLM-5.2": "glm52",
     "zai-org/GLM-5.3": "glm53",
@@ -153,25 +158,36 @@ private struct UpdateNebiusModelCatalog {
   // These original aliases used .fullText before the catalog generated them.
   // Preserve their behavior for existing callers, even where metadata differs.
   private static let fullTextAliases: Set<String> = [
-    "MiniMaxAI/MiniMax-M3", "nvidia/Nemotron-3_5-Lightning",
+    "nvidia/Nemotron-3_5-Lightning",
     "openai/gpt-oss-120b",
   ]
 
-  // Removed proactively before the 2026-11-09 Serverless shutdown. Keep this
-  // independent of models_info: its deprecated flags omit seven affected IDs.
-  // https://docs.tokenfactory.nebius.com/november-2026-deprecation-notice
-  private static let removedModelReplacements = [
-    "deepseek-ai/DeepSeek-V4-Pro": "deepseek-ai/DeepSeek-V4-Pro-0813",
-    "deepseek-ai/DeepSeek-V4-Flash-0731": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "deepseek-ai/DeepSeek-V4.1-Flash": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "Qwen/Qwen3-235B-A22B-Instruct-2507": "Qwen/Qwen3-30B-A3B-Instruct-2507",
-    "Qwen/Qwen3.5-397B-A17B": "Qwen/Qwen3.8-27B",
-    "moonshotai/Kimi-K2.6": "moonshotai/Kimi-K3",
-    "moonshotai/Kimi-K2.7-Code": "moonshotai/Kimi-K3",
-    "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B": "nvidia/Nemotron-3_5-Lightning",
-    "nvidia/nemotron-3-super-120b-a12b": "nvidia/Nemotron-3.5-Super-VL",
-    "openbmb/MiniCPM-V-4_5": "nvidia/Nemotron-3.5-Super-VL",
-    "zai-org/GLM-5.1": "zai-org/GLM-5.3",
+  // Keep the last known configurations for callers with existing deployments.
+  // Active entries always take precedence if either ID returns to the catalog.
+  private static let compatibilityIDs = [
+    "MiniMaxAI/MiniMax-M3.1-Flash", "moonshotai/Kimi-K3.1-Pro",
+  ]
+
+  // The provider's deprecated flags do not cover all announced withdrawals.
+  private static let withdrawals: [String: (replacement: String, date: String)] = [
+    // https://docs.tokenfactory.nebius.com/november-2026-deprecation-notice
+    "deepseek-ai/DeepSeek-V4-Pro": ("deepseek-ai/DeepSeek-V4-Pro-0813", "2026-11-09"),
+    "deepseek-ai/DeepSeek-V4-Flash-0731": ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "2026-11-09"),
+    "deepseek-ai/DeepSeek-V4.1-Flash": ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "2026-11-09"),
+    "Qwen/Qwen3-235B-A22B-Instruct-2507": ("Qwen/Qwen3-30B-A3B-Instruct-2507", "2026-11-09"),
+    "Qwen/Qwen3.5-397B-A17B": ("Qwen/Qwen3.8-27B", "2026-11-09"),
+    "moonshotai/Kimi-K2.6": ("moonshotai/Kimi-K3", "2026-11-09"),
+    "moonshotai/Kimi-K2.7-Code": ("moonshotai/Kimi-K3", "2026-11-09"),
+    "openbmb/MiniCPM-V-4_5": ("nvidia/Nemotron-3.5-Super-VL", "2026-11-09"),
+    "zai-org/GLM-5.1": ("zai-org/GLM-5.3", "2026-11-09"),
+    // https://docs.tokenfactory.nebius.com/model-deprecations-december-2026
+    "google/gemma-3-27b-it": ("zai-org/GLM-5.3-Flash", "2026-12-21"),
+    "MiniMaxAI/MiniMax-M3": ("nvidia/Nemotron-3.5-Super-VL", "2026-12-21"),
+    "NousResearch/Hermes-4-405B": ("zai-org/GLM-5.3-Flash", "2026-12-21"),
+    "nvidia/nemotron-3-super-120b-a12b": ("nvidia/Nemotron-3.5-Super-VL", "2026-12-21"),
+    "nvidia/Nemotron-3-Ultra-550b-a55b": ("nvidia/Nemotron-3.5-Super-VL", "2026-12-21"),
+    "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B": ("nvidia/Nemotron-3_5-Lightning", "2026-12-21"),
+    "zai-org/GLM-5.2": ("zai-org/GLM-5.4", "2026-12-21"),
   ]
 
   static func main() async throws {
@@ -209,7 +225,7 @@ private struct UpdateNebiusModelCatalog {
       families
       .filter { $0.status == "active" }
       .flatMap { family in family.flavors.map { Entry(family: family, flavor: $0) } }
-      .filter { removedModelReplacements[$0.flavor.modelID] == nil }
+      .filter { withdrawals[$0.flavor.modelID] == nil }
       .sorted { $0.flavor.modelID < $1.flavor.modelID }
     let source = try render(entries: entries, snapshotDate: snapshotDate)
 
@@ -265,9 +281,22 @@ private struct UpdateNebiusModelCatalog {
   private static func render(entries: [Entry], snapshotDate: String) throws -> String {
     let renderedEntries = try entries.map(render).joined(separator: ",\n")
     let renderedAliases = try entries.compactMap(renderAlias).joined(separator: "\n\n")
-    let removedIDs = removedModelReplacements.keys.sorted()
+    let activeIDs = Set(entries.map { $0.flavor.modelID })
+    let compatibilityAliases = try compatibilityIDs.compactMap { id -> String? in
+      guard !activeIDs.contains(id), withdrawals[id] == nil else { return nil }
+      guard let alias = aliases[id] else { throw GeneratorError.missingModelAlias(id) }
+      return """
+        /// Last known configuration. Verify availability before using this ID.
+        public static let \(alias) = NebiusModel(
+          modelID: \(swiftString(id)),
+          capabilities: [.vision, .toolCalling, .reasoning]
+        )
+      """
+    }.joined(separator: "\n\n")
+    let removedIDs = withdrawals.keys.sorted()
     let renderedRemovals = removedIDs.map { id in
-      "    \(swiftString(id)): \(swiftString(removedModelReplacements[id]!)),"
+      let withdrawal = withdrawals[id]!
+      return "    \(swiftString(id)): (\(swiftString(withdrawal.replacement)), \(swiftString(withdrawal.date))),"
     }.joined(separator: "\n")
     let unavailableAliases = try removedIDs.map(renderUnavailableAlias).joined(separator: "\n\n")
     return """
@@ -299,14 +328,20 @@ private struct UpdateNebiusModelCatalog {
         }
 
         // Migration metadata only; these IDs are never selectable catalog entries.
-        static let removedModelReplacements: [String: String] = [
+        static let withdrawals: [String: (replacement: String, date: String)] = [
       \(renderedRemovals)
         ]
 
+        /// Suggested Serverless migration for a saved ID. Never reroutes a request.
+        public static func replacement(for id: String) -> NebiusCatalogModel? {
+          guard let withdrawal = withdrawals[id] else { return nil }
+          return model(id: withdrawal.replacement)
+        }
+
         static func removalMessage(for id: String) -> String? {
-          guard let replacement = removedModelReplacements[id] else { return nil }
-          return "\\(id) was removed from the package catalog ahead of the 2026-11-09 Serverless shutdown. "
-            + "Use \\(replacement) for Serverless. Dedicated Endpoints are unaffected."
+          guard let withdrawal = withdrawals[id] else { return nil }
+          return "\\(id) was removed from the package catalog for the \\(withdrawal.date) Serverless shutdown. "
+            + "Use \\(withdrawal.replacement) for Serverless. Dedicated Endpoints are unaffected."
         }
       }
 
@@ -314,6 +349,8 @@ private struct UpdateNebiusModelCatalog {
       // reflect the provider's deprecation flags in this snapshot.
       extension NebiusModel {
       \(renderedAliases)
+
+      \(compatibilityAliases)
 
         // Unavailable migration declarations provide Xcode errors and replacement fix-its.
       \(unavailableAliases)
@@ -324,11 +361,11 @@ private struct UpdateNebiusModelCatalog {
 
   private static func renderUnavailableAlias(_ id: String) throws -> String {
     guard let alias = aliases[id],
-      let replacementID = removedModelReplacements[id],
-      let replacementAlias = aliases[replacementID]
+      let withdrawal = withdrawals[id],
+      let replacementAlias = aliases[withdrawal.replacement]
     else { throw GeneratorError.missingModelAlias(id) }
-    let message = "\(id) was removed ahead of the 2026-11-09 Serverless shutdown. "
-      + "Use .\(replacementAlias) (\(replacementID))."
+    let message = "\(id) was removed for the \(withdrawal.date) Serverless shutdown. "
+      + "Use .\(replacementAlias) (\(withdrawal.replacement))."
     return """
         /// Removed from the selectable catalog; migrate to `.\(replacementAlias)`.
         @available(*, unavailable, renamed: \(swiftString(replacementAlias)), message: \(swiftString(message)))
@@ -405,7 +442,9 @@ private struct UpdateNebiusModelCatalog {
     }
     if useCases.contains("function_calling") { values.append(".toolCalling") }
     if useCases.contains("reasoning") { values.append(".reasoning") }
-    if tags.contains("json mode") { values.append(".structuredOutput") }
+    if tags.contains("json mode") || useCases.contains("json_mode") {
+      values.append(".structuredOutput")
+    }
     return values.isEmpty ? "[]" : "[\(values.joined(separator: ", "))]"
   }
 

@@ -64,7 +64,7 @@ Use the tagged release:
 
 1. Choose **File > Add Package Dependencies**.
 2. Enter `https://github.com/csauvage/nebius-for-foundation-models.git`.
-3. Select **Up to Next Major Version**, starting from **1.2.0**.
+3. Select **Up to Next Major Version**, starting from **1.3.0**.
 4. Add the `NebiusForFoundationModels` product to your application target.
 
 For local development, choose **Add Local** and select this directory instead.
@@ -73,21 +73,21 @@ Add `TavilyForFoundationModels` as well when the application needs Tavily tools.
 
 ### Remote SwiftPM dependency
 
-Add version 1.2.0:
+Use this package requirement for v1.3.0.
 
 ```swift
 dependencies: [
   .package(
     url: "https://github.com/csauvage/nebius-for-foundation-models.git",
-    from: "1.2.0"
+    from: "1.3.0"
   )
 ]
 ```
 
-This version requirement selects releases from 1.2.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
+This version requirement selects releases from 1.3.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
 
 > [!IMPORTANT]
-> **v1.2.0 migration:** despite its minor version number, this release contains source-breaking model removals. Applications using removed constants must select their replacements; lookups of withdrawn IDs now return `nil`. See [Removed models and replacements](#removed-models-and-replacements) before upgrading from 1.1.0.
+> **Upgrading from v1.2.0** requires source changes for five withdrawn model constants. Xcode suggests replacements. See [Removed models and replacements](#removed-models-and-replacements) for the full list and advice on restoring saved selections.
 
 ## Quick start
 
@@ -114,24 +114,16 @@ The `.apiKey` mode is intended for simulators, local tools, and development. A k
 
 ## Static model catalog
 
-The package includes a **static model catalog based on Token Factory data from November 6, 2026**, with the 11 models scheduled for Serverless withdrawal on November 9 already excluded.
-
-It contains:
-
-- **20 models** in total after the preventive removals
-- **11 text-to-text models**
-- **8 image-to-text models**
-- **1 embedding model**
-- **19 generative models** usable through the Foundation Models adapter
+The **December 17, 2026** Token Factory snapshot contains **16 selectable catalog entries**. Of these, **15 are generative** (6 text-to-text and 9 image-to-text) and one is an embedding model. The generator filters out inactive families and announced Serverless withdrawals.
 
 No network-based model discovery occurs at runtime. The list will not unexpectedly change between the starter and the cheese course.
 
 ### Accessing the catalog
 
 ```swift
-NebiusModelCatalog.snapshotDate  // "2026-11-06"
-NebiusModelCatalog.all           // 20 entries; withdrawn models are excluded
-NebiusModelCatalog.generative    // 19 generative models
+NebiusModelCatalog.snapshotDate  // "2026-12-17"
+NebiusModelCatalog.all           // 16 entries
+NebiusModelCatalog.generative    // 15 generative models
 NebiusModelCatalog.textGeneration
 NebiusModelCatalog.visionLanguage
 NebiusModelCatalog.embeddings    // 1 embedding model
@@ -164,118 +156,108 @@ Each `NebiusCatalogModel` exposes:
 
 `languageModel` returns a configured `NebiusModel` for generative entries. It deliberately returns `nil` for embeddings because Apple's generative `LanguageModel` protocol does not represent embedding models. One should not grate an embedding over pasta; it is simply the wrong utensil.
 
-### Included models as of November 6, 2026
+### Included models as of December 17, 2026
 
-The November 6 refresh adds **Kimi K3.1 Pro** ![New in v1.2.0](https://img.shields.io/badge/new-v1.2.0-brightgreen.svg?style=flat-square) (`moonshotai/Kimi-K3.1-Pro`): image input, tool calling, reasoning, and a 1,048,576-token context window. Use it with `.kimiK31Pro`. Its public rates are **$2 input / $10 output per million tokens**; cached input is listed at **$0.20 per million tokens**.
+New in v1.3.0 are **DeepSeek V4.1 Flash 1017 Fast** (`.deepSeekV41Flash1017Fast`), **Inkling 2 Small** (`.inkling2Small`) and **GLM-5.4** (`.glm54`). All three support image input, tools and reasoning. Inkling and GLM-5.4 also advertise JSON mode. The Fast variant has its own ID and rates. Selecting the standard DeepSeek model never switches to Fast automatically.
 
-The package proactively excludes all 11 models in Nebius's November 9 withdrawal notice, including seven whose JSON `deprecated` flag is still false. See [Removed models and replacements](#removed-models-and-replacements) for migration instructions. The original 31-entry response is retained unchanged in `Tools/CatalogSnapshots/models_info-2026-11-06.json` for reproducibility; the generated catalog exposes 20 entries. Context limits and other provider metadata are refreshed, with existing input/output prices unchanged.
+The [saved public response](Tools/CatalogSnapshots/models_info-2026-12-17.json) contains 24 entries. Two families report `error` and six other entries are subject to announced withdrawals. Input and output prices and context limits are unchanged for returning models. DeepSeek V4.1 Flash 1017 and Nemotron 3.5 Super VL now list FP4 quantization.
 
-Version 1.1.0 added the public `UseCase.imageToText` enum case. Applications upgrading from 1.0.0 with exhaustive switches over `UseCase` must handle `.imageToText` or add a `default` branch. Image input continues to use the model's `.vision` capability.
+Rates are in **USD per million tokens** from the [public catalog](https://tokenfactory.nebius.com/api/public/models_info), excluding cache discounts, service tiers and dedicated capacity. See [Token Factory pricing](https://nebius.com/token-factory/prices) for billing details. JSON indicates the `JSON mode` tag or the `json_mode` use case. Test individual schema constraints with your provider.
 
-Prices below are public Token Factory list rates in **USD per 1 million tokens**, verified on **November 6, 2026** against the [public model catalog](https://tokenfactory.nebius.com/api/public/models_info). They match the package's November 6 snapshot. Cache discounts, service-tier adjustments, dedicated capacity, and negotiated rates are outside these columns; consult [Token Factory pricing](https://nebius.com/token-factory/prices) for billing details.
+#### Text to text
 
-**Features:** Vision = image input; Tools = function calling; Reasoning = reasoning capability; JSON = the package's structured-output flag, inferred from the provider's `JSON mode` tag. These labels follow the committed catalog's capability flags; individual JSON Schema constraints depend on the provider. Only advertised features are listed. Categories follow the provider's modality, so some text-to-text entries also advertise Vision.
-
-#### Text to text — 11 models
-
-| Model ID | Context (tokens) | Features | Input ($/1M) | Output ($/1M) |
+| Model ID | Context | Features | Input | Output |
 | --- | ---: | --- | ---: | ---: |
-| `MiniMaxAI/MiniMax-M3` | 1,048,576 | Vision, Tools, Reasoning | 0.30 | 1.20 |
-| `NousResearch/Hermes-4-405B` | 131,072 | Tools, Reasoning, JSON | 1.00 | 3.00 |
 | `Qwen/Qwen3-30B-A3B-Instruct-2507` | 262,144 | Tools, JSON | 0.10 | 0.30 |
 | `deepseek-ai/DeepSeek-V4-Pro-0813` | 1,048,576 | Tools, Reasoning | 1.32 | 3.96 |
-| `google/gemma-3-27b-it` | 110,000 | Vision, Tools | 0.10 | 0.30 |
-| `nvidia/Nemotron-3-Ultra-550b-a55b` | 1,048,576 | Tools, Reasoning | 1.00 | 3.00 |
 | `nvidia/Nemotron-3_5-Lightning` | 1,048,576 | Tools, Reasoning | 0.06 | 0.24 |
 | `openai/gpt-oss-120b` | 131,072 | Tools, Reasoning, JSON | 0.15 | 0.60 |
-| `reflection/beam` ![New in v1.1.0](https://img.shields.io/badge/new-v1.1.0-brightgreen.svg?style=flat-square) | 1,048,576 | Tools, Reasoning | 0.25 | 1.00 |
-| `zai-org/GLM-5.2` | 1,048,576 | Tools, Reasoning | 1.40 | 4.40 |
+| `reflection/beam` | 1,048,576 | Tools, Reasoning | 0.25 | 1.00 |
 | `zai-org/GLM-5.3` | 1,048,576 | Tools, Reasoning | 1.40 | 4.40 |
 
-#### Image to text — 8 models
+#### Image to text
 
-| Model ID | Context (tokens) | Features | Input ($/1M) | Output ($/1M) |
+| Model ID | Context | Features | Input | Output |
 | --- | ---: | --- | ---: | ---: |
-| `MiniMaxAI/MiniMax-M3.1-Flash` ![New in v1.1.0](https://img.shields.io/badge/new-v1.1.0-brightgreen.svg?style=flat-square) | 1,048,576 | Vision, Tools, Reasoning | 0.15 | 0.60 |
 | `Qwen/Qwen3.8-27B` | 1,000,000 | Vision, Tools, Reasoning | 0.45 | 3.00 |
-| `deepseek-ai/DeepSeek-V4.1-Flash-1017` ![New in v1.1.0](https://img.shields.io/badge/new-v1.1.0-brightgreen.svg?style=flat-square) | 1,048,576 | Vision, Tools, Reasoning | 0.30 | 1.20 |
-| `meta-models/muse-spark-open` ![New in v1.1.0](https://img.shields.io/badge/new-v1.1.0-brightgreen.svg?style=flat-square) | 1,048,576 | Vision, Tools, Reasoning | 1.25 | 4.25 |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1017` | 1,048,576 | Vision, Tools, Reasoning | 0.30 | 1.20 |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast` | 1,048,576 | Vision, Tools, Reasoning | 0.60 | 2.40 |
+| `meta-models/muse-spark-open` | 1,048,576 | Vision, Tools, Reasoning | 1.25 | 4.25 |
 | `moonshotai/Kimi-K3` | 1,048,576 | Vision, Tools, Reasoning | 3.00 | 15.00 |
-| `moonshotai/Kimi-K3.1-Pro` ![New in v1.2.0](https://img.shields.io/badge/new-v1.2.0-brightgreen.svg?style=flat-square) | 1,048,576 | Vision, Tools, Reasoning | 2.00 | 10.00 |
-| `nvidia/Nemotron-3.5-Super-VL` ![New in v1.1.0](https://img.shields.io/badge/new-v1.1.0-brightgreen.svg?style=flat-square) | 1,048,576 | Vision, Tools, Reasoning | 0.30 | 0.90 |
+| `nvidia/Nemotron-3.5-Super-VL` | 1,048,576 | Vision, Tools, Reasoning | 0.30 | 0.90 |
+| `thinkingmachines/Inkling-2-Small` | 1,048,576 | Vision, Tools, Reasoning, JSON | 0.30 | 1.00 |
 | `zai-org/GLM-5.3-Flash` | 1,048,576 | Vision, Tools, Reasoning | 0.15 | 0.50 |
+| `zai-org/GLM-5.4` | 1,048,576 | Vision, Tools, Reasoning, JSON | 1.40 | 4.40 |
 
-#### Embeddings — 1 model
+#### Embeddings
 
-| Model ID | Context (tokens) | Features | Input ($/1M) | Output ($/1M) |
+| Model ID | Context | Features | Input | Output |
 | --- | ---: | --- | ---: | ---: |
-| `Qwen/Qwen3-Embedding-8B` | 40,960 | Embeddings (4,096 dimensions) | 0.01 | — |
-
-The canonical list and its complete metadata live in `NebiusModelCatalog.generated.swift`. This README is the wine list; the generated file remains the cellar inventory.
+| `Qwen/Qwen3-Embedding-8B` | 40,960 | Embeddings | 0.01 | 0.00 |
 
 ### Removed models and replacements
 
-The following 11 models have been removed from the package's selectable catalog ahead of **Monday, November 9, 2026**, using [Nebius's official withdrawal notice](https://docs.tokenfactory.nebius.com/november-2026-deprecation-notice). Their IDs no longer appear in `all`, `generative`, or modality lists; `model(id:)` returns `nil` for them.
+The [December 21 notice](https://docs.tokenfactory.nebius.com/model-deprecations-december-2026) covers seven IDs, including Nemotron Nano and Super, which v1.2.0 already excluded. The other nine IDs appear in the [November 9 notice](https://docs.tokenfactory.nebius.com/november-2026-deprecation-notice). The SDK excludes these IDs independently of the provider’s `deprecated` flag.
 
-| Removed model ID | Unavailable constant | Official replacement |
-| --- | --- | --- |
-| `deepseek-ai/DeepSeek-V4-Pro` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.deepSeekV4Pro` | `deepseek-ai/DeepSeek-V4-Pro-0813` (`.deepSeekV4Pro0813`) |
-| `deepseek-ai/DeepSeek-V4-Flash-0731` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.deepSeekV4Flash0731` | `deepseek-ai/DeepSeek-V4.1-Flash-1017` (`.deepSeekV41Flash1017`) |
-| `deepseek-ai/DeepSeek-V4.1-Flash` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.deepSeekV41Flash` | `deepseek-ai/DeepSeek-V4.1-Flash-1017` (`.deepSeekV41Flash1017`) |
-| `Qwen/Qwen3-235B-A22B-Instruct-2507` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.qwen3235BInstruct2507` | `Qwen/Qwen3-30B-A3B-Instruct-2507` (`.qwen330BInstruct2507`) |
-| `Qwen/Qwen3.5-397B-A17B` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.qwen35Large` | `Qwen/Qwen3.8-27B` (`.qwen3827B`) |
-| `moonshotai/Kimi-K2.6` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.kimiK26` | `moonshotai/Kimi-K3` (`.kimiK3`) |
-| `moonshotai/Kimi-K2.7-Code` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.kimiK27Code` | `moonshotai/Kimi-K3` (`.kimiK3`) |
-| `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.nemotron3Nano30B` | `nvidia/Nemotron-3_5-Lightning` (`.nemotron35Lightning`) |
-| `nvidia/nemotron-3-super-120b-a12b` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.nemotron3Super120B` | `nvidia/Nemotron-3.5-Super-VL` (`.nemotron35SuperVL`) |
-| `openbmb/MiniCPM-V-4_5` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.miniCPMV45` | `nvidia/Nemotron-3.5-Super-VL` (`.nemotron35SuperVL`) |
-| `zai-org/GLM-5.1` ![Removed](https://img.shields.io/badge/removed-red.svg?style=flat-square) | `.glm51` | `zai-org/GLM-5.3` (`.glm53`) |
+| Serverless withdrawal | Removed model | Unavailable constant | Recommended replacement |
+| --- | --- | --- | --- |
+| 2026-12-21 | `MiniMaxAI/MiniMax-M3` | `.minimaxM3` | `nvidia/Nemotron-3.5-Super-VL` (`.nemotron35SuperVL`) |
+| 2026-12-21 | `NousResearch/Hermes-4-405B` | `.hermes4405B` | `zai-org/GLM-5.3-Flash` (`.glm53Flash`) |
+| 2026-12-21 | `google/gemma-3-27b-it` | `.gemma327B` | `zai-org/GLM-5.3-Flash` (`.glm53Flash`) |
+| 2026-12-21 | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` | `.nemotron3Nano30B` | `nvidia/Nemotron-3_5-Lightning` (`.nemotron35Lightning`) |
+| 2026-12-21 | `nvidia/Nemotron-3-Ultra-550b-a55b` | `.nemotron3Ultra550B` | `nvidia/Nemotron-3.5-Super-VL` (`.nemotron35SuperVL`) |
+| 2026-12-21 | `nvidia/nemotron-3-super-120b-a12b` | `.nemotron3Super120B` | `nvidia/Nemotron-3.5-Super-VL` (`.nemotron35SuperVL`) |
+| 2026-12-21 | `zai-org/GLM-5.2` | `.glm52` | `zai-org/GLM-5.4` (`.glm54`) |
+| 2026-11-09 | `Qwen/Qwen3-235B-A22B-Instruct-2507` | `.qwen3235BInstruct2507` | `Qwen/Qwen3-30B-A3B-Instruct-2507` (`.qwen330BInstruct2507`) |
+| 2026-11-09 | `Qwen/Qwen3.5-397B-A17B` | `.qwen35Large` | `Qwen/Qwen3.8-27B` (`.qwen3827B`) |
+| 2026-11-09 | `deepseek-ai/DeepSeek-V4-Flash-0731` | `.deepSeekV4Flash0731` | `deepseek-ai/DeepSeek-V4.1-Flash-1017` (`.deepSeekV41Flash1017`) |
+| 2026-11-09 | `deepseek-ai/DeepSeek-V4-Pro` | `.deepSeekV4Pro` | `deepseek-ai/DeepSeek-V4-Pro-0813` (`.deepSeekV4Pro0813`) |
+| 2026-11-09 | `deepseek-ai/DeepSeek-V4.1-Flash` | `.deepSeekV41Flash` | `deepseek-ai/DeepSeek-V4.1-Flash-1017` (`.deepSeekV41Flash1017`) |
+| 2026-11-09 | `moonshotai/Kimi-K2.6` | `.kimiK26` | `moonshotai/Kimi-K3` (`.kimiK3`) |
+| 2026-11-09 | `moonshotai/Kimi-K2.7-Code` | `.kimiK27Code` | `moonshotai/Kimi-K3` (`.kimiK3`) |
+| 2026-11-09 | `openbmb/MiniCPM-V-4_5` | `.miniCPMV45` | `nvidia/Nemotron-3.5-Super-VL` (`.nemotron35SuperVL`) |
+| 2026-11-09 | `zai-org/GLM-5.1` | `.glm51` | `zai-org/GLM-5.3` (`.glm53`) |
 
-Old constants carry `@available(*, unavailable, renamed: ..., message: ...)`: using one now produces a **compiler error with its replacement in Xcode**. These declarations exist only to guide migration and cannot select a model. Existing applications using them must update their code; no request is silently redirected to another model.
+Xcode reports an error for each unavailable constant and suggests the new spelling. Dynamic lookups return `nil`. Use `NebiusModelCatalog.replacement(for: savedID)` to present a suggestion and let the user confirm the change. The adapter never reroutes a request automatically.
 
-The generator applies this removal list independently of the JSON flags, so a future catalog refresh cannot reintroduce these IDs. The source snapshot and migration metadata keep their identifiers only for reproducibility and diagnostics.
+For Gemma and Hermes, GLM-5.3 Flash changes the advertised region from `eu-north1` to `us-north1`. It lacks Hermes’s JSON flag. Check `.structuredOutput` before migrating an `@Generable` workflow. GLM-5.4 adds vision and JSON support at the same input and output rates as GLM-5.2.
 
-Migration differences from the [public catalog](https://tokenfactory.nebius.com/api/public/models_info), checked November 6 (USD per million input / output tokens):
+**Two additional IDs are outside the active catalog.** MiniMax M3.1 Flash was absent from the response and Kimi K3.1 Pro reported `error`. Neither has a confirmed withdrawal here. The constants `.minimaxM31Flash` and `.kimiK31Pro` preserve their last known configurations for existing clients. Verify availability before use. Neither ID has a suggested replacement.
 
-- **DeepSeek V4 Pro 0813:** same 1,048,576-token context; **$1.32 / $3.96**, versus $1.75 / $3.50. Input is cheaper; output is more expensive.
-- **Qwen3 30B Instruct 2507:** same 262,144-token context and tool/JSON flags; **$0.10 / $0.30**, half the previous rates. Validate answer quality when moving from the 235B model to the 30B model.
-- **Nemotron 3.5 Super VL:** retains image input, adds tools and reasoning, and raises context from 32,000 to 1,048,576 tokens; **$0.30 / $0.90**, versus $0.658 / $1.11.
-- **GLM-5.3:** retains tools and reasoning, with context increasing from 202,752 to 1,048,576 tokens; unchanged **$1.40 / $4.40**.
-
-For the four migrations compared above, check the adapter's capabilities before switching `@Generable` workflows: `.qwen330BInstruct2507` includes `.structuredOutput`; the other three replacement constants do not in this snapshot. A replacement recommendation does not guarantee identical schema support or model behavior.
-
-Nebius's withdrawal applies to **Serverless**; Dedicated Endpoints remain supported. For an existing dedicated deployment, explicitly use `.custom(id:capabilities:)` with its routing ID and endpoint URL. Configuring an affected ID through a string emits a console message naming its Serverless replacement; custom endpoint configurations are not blocked.
-
-`NebiusModel(id: "...")` still emits the generic compiler warning recommending typed constants or `.custom(...)`. The `isDeprecated` property remains available for future provider flags, but all 11 withdrawals above are excluded entirely from this catalog.
+Dedicated Endpoints remain supported. Use `.custom(id:capabilities:)` with the deployment’s routing ID and endpoint URL. The adapter can log a Serverless migration hint without blocking a dedicated request.
 
 ### Typed model selection
 
-Use a typed constant for public models. All **19 generative models** have one, with autocompletion and model-specific deprecation warnings in Xcode. `NebiusModel` is a struct with static constants, so the dot syntax works like enum cases while still allowing custom models. Examples:
+Use a typed constant for public models. All **15 generative models** have one, with autocompletion and model-specific deprecation warnings in Xcode. `NebiusModel` is a struct with static constants, so the dot syntax works like enum cases while still allowing custom models. Examples:
 
 ```swift
-.nemotron35Lightning
-.minimaxM3
+.qwen330BInstruct2507
 .qwen3827B
-.gptOSS120B
 .deepSeekV4Pro0813
-.minimaxM31Flash
 .deepSeekV41Flash1017
+.deepSeekV41Flash1017Fast
 .museSparkOpen
+.kimiK3
 .nemotron35SuperVL
+.nemotron35Lightning
+.gptOSS120B
 .reflectionBeam
-.kimiK31Pro
+.inkling2Small
+.glm53
+.glm53Flash
+.glm54
 ```
 
 Prefer this enum-style dot syntax when creating a model:
 
 ```swift
 let model = NebiusLanguageModel(
-  name: .kimiK31Pro,
+  name: .glm54,
   auth: .apiKey(apiKey)
 )
 ```
 
-The generated constants preserve catalog capabilities, including image input for vision models. The three remaining original constants (`.minimaxM3`, `.nemotron35Lightning`, and `.gptOSS120B`) retain their existing `.fullText` configuration. No catalog lookup or optional unwrapping is needed.
+The generated constants preserve catalog capabilities. For compatibility, `.nemotron35Lightning` and `.gptOSS120B` retain their original `.fullText` configuration.
 
 The old `NebiusModel(id:fastVariantID:capabilities:)` initializer remains functional but emits a compiler warning directing callers to typed constants. For a private, fine-tuned, dedicated, or newly released model outside the snapshot, use `.custom(id:fastVariantID:capabilities:)` and supply its capabilities explicitly. This intentional custom path does not emit the generic selection warning.
 
@@ -303,7 +285,7 @@ The same option is available on `NebiusExecutor.Configuration` and the HTTP tran
 ### Private, fine-tuned, and dedicated models
 
 > [!TIP]
-> For a model already in the public catalog, prefer the typed dot syntax, such as `.kimiK31Pro`, over a custom string ID. It provides Xcode autocompletion, compile-time checking of the constant name, predefined capabilities, and deprecation warnings. This is the enum-style API described above; technically, these are static constants on `NebiusModel`.
+> For a model already in the public catalog, prefer the typed dot syntax, such as `.glm54`, over a custom string ID. It provides Xcode autocompletion, compile-time checking of the constant name, predefined capabilities, and deprecation warnings. This is the enum-style API described above; technically, these are static constants on `NebiusModel`.
 
 Use `.custom(...)` for private, fine-tuned, or dedicated models with their own IDs, or for a new model not yet included in the snapshot. Supply its actual capabilities explicitly:
 
@@ -323,7 +305,7 @@ Capabilities are explicit because sending an unsupported field can produce a har
 
 ## Updating the catalog
 
-The package includes the `UpdateNebiusModelCatalog` maintenance executable. It reads Token Factory's public endpoint, keeps active families, sorts IDs deterministically, and rewrites the generated Swift snapshot and model aliases. It excludes the 11 announced withdrawals using its `removedModelReplacements` map, independently of provider flags. Unavailable declarations retain migration errors even after those IDs disappear from upstream JSON. Other provider deprecation flags still generate `isDeprecated` metadata and deprecation warnings.
+The package includes the `UpdateNebiusModelCatalog` maintenance executable. It reads Token Factory's public endpoint, keeps active families, sorts IDs deterministically, and rewrites the generated Swift snapshot and model aliases. It excludes the 16 announced withdrawals using its `withdrawals` map, independently of provider flags. Unavailable declarations retain migration errors even after those IDs disappear from upstream JSON. Other provider deprecation flags still generate `isDeprecated` metadata and deprecation warnings.
 
 The update is never performed automatically at runtime. You must deliberately reach for the corkscrew:
 
@@ -343,7 +325,7 @@ curl https://tokenfactory.nebius.com/api/public/models_info \
 
 swift run UpdateNebiusModelCatalog \
   --input models_info.json \
-  --snapshot-date 2026-11-06
+  --snapshot-date 2026-12-17
 ```
 
 ### Validation without modification
@@ -353,7 +335,7 @@ The `--check` option compares the expected output with the file checked into the
 ```bash
 swift run UpdateNebiusModelCatalog \
   --input models_info.json \
-  --snapshot-date 2026-11-06 \
+  --snapshot-date 2026-12-17 \
   --check
 ```
 
@@ -662,7 +644,7 @@ let family = NebiusModel.custom(
 
 ```swift
 let model = NebiusLanguageModel(
-  name: .minimaxM3,
+  name: .glm54,
   auth: .apiKey(ProcessInfo.processInfo.environment["NEBIUS_API_KEY"] ?? "")
 )
 ```
@@ -740,7 +722,7 @@ Choose a Token Factory service tier when initializing the model:
 
 ```swift
 let model = NebiusLanguageModel(
-  name: .minimaxM3,
+  name: .glm54,
   auth: auth,
   serviceTier: .flex,
   timeout: 90
@@ -884,11 +866,11 @@ The tests cover:
 - Authentication header forwarding
 - SSE parsing for text, reasoning, and usage
 - Structured API errors
-- The snapshot date, all 20 included model IDs and exclusion of the 11 withdrawn IDs, and modality counts
+- The snapshot date, all 16 included model IDs and exclusion of the 16 withdrawn IDs, and modality counts
 - Model ID uniqueness
 - Important capabilities on representative catalog entries
 - Provider deprecation flags, context windows, and prices against the saved snapshot
-- Compiler errors with replacement names for the 11 removed aliases, and warnings for the legacy string initializer (`python3 Tests/CompilerDiagnostics/check_model_deprecations.py`)
+- Compiler errors with replacement names for the 16 removed aliases, and warnings for the legacy string initializer (`python3 Tests/CompilerDiagnostics/check_model_deprecations.py`)
 
 `TavilyAPITests` additionally covers:
 
@@ -905,8 +887,8 @@ To validate catalog reproducibility independently:
 
 ```bash
 swift run UpdateNebiusModelCatalog \
-  --input Tools/CatalogSnapshots/models_info-2026-11-06.json \
-  --snapshot-date 2026-11-06 \
+  --input Tools/CatalogSnapshots/models_info-2026-12-17.json \
+  --snapshot-date 2026-12-17 \
   --check
 ```
 

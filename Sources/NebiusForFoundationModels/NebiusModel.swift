@@ -35,7 +35,7 @@ public struct NebiusModel: Hashable, Sendable {
   /// This initializer remains functional for source compatibility.
   @available(
     *, deprecated,
-    message: "Prefer typed model constants (for example .kimiK31Pro) or a catalog entry's .languageModel. For custom or dedicated models, use NebiusModel.custom(id:fastVariantID:capabilities:)."
+    message: "Prefer typed model constants (for example .glm54) or a catalog entry's .languageModel. For custom or dedicated models, use NebiusModel.custom(id:fastVariantID:capabilities:)."
   )
   public init(
     id: String,
