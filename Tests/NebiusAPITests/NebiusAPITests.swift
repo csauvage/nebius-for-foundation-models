@@ -16,12 +16,13 @@ struct NebiusAPITests {
     try endpointURL()
     try customChatRoutes()
     try requestEncoding()
+    try legacySchemaAPI()
     try sseParsing()
     try sseAPIError()
     try rejectsInsecureEndpoints()
     try catalogSnapshot()
     try catalogMetadata()
-    print("NebiusAPITests: 8 tests passed")
+    print("NebiusAPITests: 9 tests passed")
   }
 
   private static func expect(
@@ -153,6 +154,34 @@ struct NebiusAPITests {
       urlRequest.value(forHTTPHeaderField: "Authorization") == "Bearer test-key",
       "Authorization header was not forwarded"
     )
+  }
+
+  // Keep this v1.4 client exhaustive so a new public case fails compilation in CI.
+  private static func legacySchemaAPI() throws {
+    func number(_ value: JSONValue) -> Double? {
+      switch value {
+      case .number(let n): return n
+      case .null, .bool, .array, .object, .string: return nil
+      }
+    }
+    let decoded = try JSONDecoder().decode(JSONValue.self, from: Data("1.5".utf8))
+    try expect(number(decoded) == 1.5, "JSONValue numbers must remain Double")
+    var tool = ChatTool(name: "score", description: "Test", parameters: .object([:]))
+    var format = ResponseFormat(name: "score", schema: .object([:]))
+    tool.function.parameters = .object(["type": .string("number"), "minimum": decoded])
+    format.jsonSchema.schema = tool.function.parameters
+    let body = try JSONEncoder().encode(
+      ChatCompletionRequest(model: "fixture", messages: [], tools: [tool], responseFormat: format))
+    let json = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+    let tools = json?["tools"] as? [[String: Any]]
+    let function = tools?.first?["function"] as? [String: Any]
+    let parameters = function?["parameters"] as? [String: Any]
+    let response = json?["response_format"] as? [String: Any]
+    let schema = response?["json_schema"] as? [String: Any]
+    let output = schema?["schema"] as? [String: Any]
+    try expect(
+      parameters?["minimum"] as? Double == 1.5 && output?["minimum"] as? Double == 1.5,
+      "Public setters must update both serialized schemas")
   }
 
   private static func sseParsing() throws {

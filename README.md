@@ -60,11 +60,11 @@ The package declares older minimum platforms so the lower-level `NebiusAPI` targ
 
 ### Package in Xcode
 
-Use the tagged v1.4.0 release for [Tavily Keyless, search controls, and usage reporting](#tavily-web-tools).
+Use the tagged v1.5.0 release for [structured generation constraints](#structured-output) and [Tavily web tools](#tavily-web-tools).
 
 1. Choose **File > Add Package Dependencies**.
 2. Enter `https://github.com/csauvage/nebius-for-foundation-models.git`.
-3. Select **Up to Next Major Version**, starting from **1.4.0**.
+3. Select **Up to Next Major Version**, starting from **1.5.0**.
 4. Add the `NebiusForFoundationModels` product to your application target.
 
 For local development, choose **Add Local** and select this directory instead.
@@ -73,18 +73,18 @@ Add `TavilyForFoundationModels` as well when the application needs Tavily tools.
 
 ### Remote SwiftPM dependency
 
-Use this package requirement for v1.4.0.
+Use this package requirement for v1.5.0.
 
 ```swift
 dependencies: [
   .package(
     url: "https://github.com/csauvage/nebius-for-foundation-models.git",
-    from: "1.4.0"
+    from: "1.5.0"
   )
 ]
 ```
 
-This version requirement selects releases from 1.4.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
+This version requirement selects releases from 1.5.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
 
 > [!IMPORTANT]
 > **Upgrading from v1.2.0** requires source changes for five withdrawn model constants. Xcode suggests replacements. See [Removed models and replacements](#removed-models-and-replacements) for the full list and advice on restoring saved selections.
@@ -396,7 +396,27 @@ print(result.content.wine)
 
 The generated schema is sent to Token Factory as `response_format: { type: "json_schema" }`. Choose a model whose Token Factory card advertises JSON mode. For a custom ID, declare the `.structuredOutput` capability.
 
-Structured output still depends on model behaviour. A precise schema helps; threatening to replace the Beaufort with processed cheese helps considerably less.
+### Generation guides in v1.5.0
+
+The adapter now forwards `pattern`, `minimum` and `maximum` from Apple’s `GenerationGuide` to Token Factory in both structured responses and tool parameters. This also applies to the items of an array. A score constrained to `2...5` reaches the provider with both bounds.
+
+```swift
+@Generable
+struct Rating {
+  @Guide(.pattern(/[A-Z]{3}/))
+  var code: String
+
+  @Guide(.range(2...5))
+  var score: Int
+
+  @Guide(.count(2), .element(.range(1...9)))
+  var values: [Int]
+}
+```
+
+String constants, allowed choices and array counts continue to work. Use a model with `.structuredOutput` for guided responses. Validate the returned data before relying on it. A model or relay can reject or ignore a constraint.
+
+The adapter preserves large integer bounds and precise decimal literals in generated schemas within the range of `Decimal`. Foundation Models may round a bound before the adapter receives it. The public `JSONValue` representation retains all six v1.4.0 cases, including `.number(Double)`. Existing exhaustive switches and manual `ResponseFormat` and `ChatTool` initializers continue to compile.
 
 ## Tool calling
 
@@ -888,13 +908,19 @@ The self-contained test runners do not contact Nebius or Tavily and require no A
 ```bash
 swift run NebiusAPITests
 swift run TavilyAPITests
-swift test --filter StreamingUsageTests
+swift test
 ```
 
 The executor regression tests require Xcode 27 and macOS 27. They use local model
 fixtures through real Foundation Models sessions, including late cache-token
 updates, tool rounds, invalid usage counters, and cancellation. No API credentials
 or on-device model download are needed.
+
+To check a real structured response from every catalog model with JSON mode, set `NEBIUS_API_KEY` in your environment and explicitly enable the live test. This sends one short billable request per model to Nebius. The test checks a three-letter code, an integer range, an array count and bounds on every element.
+
+```bash
+NEBIUS_LIVE_SCHEMA_TEST=1 swift test --filter liveStructuredOutput
+```
 
 When the separately maintained Nebius Chat sources and tests are present locally, also run `swift run NebiusChatTests`.
 
@@ -905,7 +931,7 @@ The tests cover:
 - Request encoding
 - The `store: false` privacy default
 - Reasoning effort and service-tier fields
-- Structured output schema encoding
+- Structured response and tool schemas, numeric precision, nested guides and v1.4.0 source compatibility
 - Authentication header forwarding
 - SSE parsing for text, reasoning, and usage
 - Structured API errors

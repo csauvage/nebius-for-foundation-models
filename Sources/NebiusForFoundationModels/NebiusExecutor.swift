@@ -82,7 +82,7 @@
         ChatTool(
           name: definition.name,
           description: definition.description,
-          parameters: try schemaJSON(definition.parameters)
+          generatedParameters: try schemaJSON(definition.parameters)
         )
       }
       let wireRequest = ChatCompletionRequest(
@@ -97,7 +97,7 @@
           ? nil : toolChoice(for: request.generationOptions.toolCallingMode),
         reasoningEffort: effort,
         responseFormat: try request.schema.map { schema in
-          ResponseFormat(name: schema.name, schema: try schemaJSON(schema))
+          ResponseFormat(name: schema.name, generatedSchema: try schemaJSON(schema))
         },
         serviceTier: configuration.serviceTier
       )
@@ -271,21 +271,23 @@
       }
     }
 
-    func schemaJSON(_ schema: GenerationSchema) throws -> JSONValue {
-      sanitizeSchema(try JSONValue.encode(schema))
+    func schemaJSON(_ schema: GenerationSchema) throws -> SchemaValue {
+      let data = try JSONEncoder().encode(schema)
+      return sanitizeSchema(try JSONDecoder().decode(SchemaValue.self, from: data))
     }
 
-    private func sanitizeSchema(_ value: JSONValue) -> JSONValue {
+    private func sanitizeSchema(_ value: SchemaValue) -> SchemaValue {
       let allowed: Set<String> = [
         "$defs", "$ref", "additionalProperties", "allOf", "anyOf", "const",
         "definitions", "description", "enum", "format", "items", "oneOf",
         "properties", "required", "type", "minItems", "maxItems",
+        "pattern", "minimum", "maximum",
       ]
       let maps: Set<String> = ["$defs", "definitions", "properties"]
 
       switch value {
       case .object(let object):
-        var result: [String: JSONValue] = [:]
+        var result: [String: SchemaValue] = [:]
         for (key, nested) in object where allowed.contains(key) {
           if maps.contains(key), case .object(let entries) = nested {
             result[key] = .object(entries.mapValues(sanitizeSchema))
@@ -293,8 +295,8 @@
             result[key] = sanitizeSchema(nested)
           }
         }
-        if result["type"] == .string("object"), result["additionalProperties"] == nil {
-          result["additionalProperties"] = .bool(false)
+        if result["type"] == .value(.string("object")), result["additionalProperties"] == nil {
+          result["additionalProperties"] = .value(.bool(false))
         }
         return .object(result)
       case .array(let values):

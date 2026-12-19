@@ -190,19 +190,31 @@ public struct ChatTool: Encodable, Sendable {
   public var function: Function
 
   public init(name: String, description: String, parameters: JSONValue, strict: Bool = true) {
+    self.init(
+      name: name, description: description, generatedParameters: .value(parameters), strict: strict)
+  }
+
+  package init(
+    name: String, description: String, generatedParameters: SchemaValue, strict: Bool = true
+  ) {
     self.function = Function(
-      name: name,
-      description: description,
-      parameters: parameters,
-      strict: strict
-    )
+      name: name, description: description, encodedParameters: generatedParameters, strict: strict)
   }
 
   public struct Function: Encodable, Sendable {
     public var name: String
     public var description: String
-    public var parameters: JSONValue
+    fileprivate var encodedParameters: SchemaValue
+    public var parameters: JSONValue {
+      get { encodedParameters.jsonValue }
+      set { encodedParameters = .value(newValue) }
+    }
     public var strict: Bool
+
+    enum CodingKeys: String, CodingKey {
+      case name, description, strict
+      case encodedParameters = "parameters"
+    }
   }
 }
 
@@ -227,12 +239,14 @@ public struct ResponseFormat: Encodable, Sendable {
   public var jsonSchema: JSONSchema
 
   public init(name: String, description: String? = nil, schema: JSONValue, strict: Bool = true) {
+    self.init(name: name, description: description, generatedSchema: .value(schema), strict: strict)
+  }
+
+  package init(
+    name: String, description: String? = nil, generatedSchema: SchemaValue, strict: Bool = true
+  ) {
     self.jsonSchema = JSONSchema(
-      name: name,
-      description: description,
-      schema: schema,
-      strict: strict
-    )
+      name: name, description: description, encodedSchema: generatedSchema, strict: strict)
   }
 
   enum CodingKeys: String, CodingKey {
@@ -243,8 +257,17 @@ public struct ResponseFormat: Encodable, Sendable {
   public struct JSONSchema: Encodable, Sendable {
     public var name: String
     public var description: String?
-    public var schema: JSONValue
+    fileprivate var encodedSchema: SchemaValue
+    public var schema: JSONValue {
+      get { encodedSchema.jsonValue }
+      set { encodedSchema = .value(newValue) }
+    }
     public var strict: Bool
+
+    enum CodingKeys: String, CodingKey {
+      case name, description, strict
+      case encodedSchema = "schema"
+    }
   }
 }
 

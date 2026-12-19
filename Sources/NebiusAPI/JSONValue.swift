@@ -57,3 +57,47 @@ public enum JSONValue: Codable, Equatable, Sendable {
     return try JSONDecoder().decode(JSONValue.self, from: data)
   }
 }
+
+/// Internal transport for generated schemas. A public JSONValue keeps its original
+/// six cases, while schema bounds can pass through without rounding to Double.
+package enum SchemaValue: Codable, Equatable, Sendable {
+  case object([String: SchemaValue])
+  case array([SchemaValue])
+  case number(Decimal)
+  case value(JSONValue)
+
+  package init(from decoder: any Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    if let object = try? container.decode([String: SchemaValue].self) {
+      self = .object(object)
+    } else if let array = try? container.decode([SchemaValue].self) {
+      self = .array(array)
+    } else if let number = try? container.decode(Decimal.self) {
+      self = .number(number)
+    } else {
+      // Includes floating point values outside Decimal's exponent range.
+      self = .value(try container.decode(JSONValue.self))
+    }
+  }
+
+  package func encode(to encoder: any Encoder) throws {
+    var container = encoder.singleValueContainer()
+    switch self {
+    case .object(let object): try container.encode(object)
+    case .array(let array): try container.encode(array)
+    case .number(let number): try container.encode(number)
+    case .value(let value): try container.encode(value)
+    }
+  }
+
+  /// Legacy views of tool and response schemas use Double. Encoding bypasses
+  /// this view so reading a property never changes the outgoing schema.
+  var jsonValue: JSONValue {
+    switch self {
+    case .object(let object): .object(object.mapValues(\.jsonValue))
+    case .array(let array): .array(array.map(\.jsonValue))
+    case .number(let number): .number(NSDecimalNumber(decimal: number).doubleValue)
+    case .value(let value): value
+    }
+  }
+}
