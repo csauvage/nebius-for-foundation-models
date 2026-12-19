@@ -7,7 +7,7 @@ import Foundation
 
 /// The public Token Factory catalog with announced Serverless withdrawals excluded.
 public enum NebiusModelCatalog {
-  public static let snapshotDate = "2026-12-17"
+  public static let snapshotDate = "2026-12-19"
   public static let sourceURL = URL(
     string: "https://tokenfactory.nebius.com/api/public/models_info"
   )!
@@ -146,6 +146,23 @@ public enum NebiusModelCatalog {
       tags: [],
       useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .reasoning, .contextAndRAG, .responsesAPI],
       regions: [.euWest2],
+      capabilities: [.vision, .toolCalling, .reasoning],
+      isDeprecated: false
+    ),
+    NebiusCatalogModel(
+      id: "moonshotai/Kimi-K3.1-Pro",
+      name: "Kimi-K3.1-Pro",
+      vendor: "moonshotai",
+      modality: .imageToText,
+      description: "Moonshot AI’s open-weight multimodal mixture-of-experts model for reasoning, coding and agentic tool use. It accepts text and images and generates text, with a 1M-token context window, 2.8T total parameters and 104B active parameters.",
+      contextWindow: 1_048_576,
+      inputPricePerMillionTokens: 2,
+      outputPricePerMillionTokens: 10,
+      tokensPerSecond: 195,
+      quantization: "fp4",
+      tags: [],
+      useCases: [.dedicatedEndpoint, .text, .image, .code, .functionCalling, .reasoning, .responsesAPI],
+      regions: [.usNorth1],
       capabilities: [.vision, .toolCalling, .reasoning],
       isDeprecated: false
     ),
@@ -374,6 +391,12 @@ extension NebiusModel {
     capabilities: [.vision, .toolCalling, .reasoning]
   )
 
+  /// moonshotai/Kimi-K3.1-Pro
+  public static let kimiK31Pro = NebiusModel(
+    modelID: "moonshotai/Kimi-K3.1-Pro",
+    capabilities: [.vision, .toolCalling, .reasoning]
+  )
+
   /// nvidia/Nemotron-3.5-Super-VL
   public static let nemotron35SuperVL = NebiusModel(
     modelID: "nvidia/Nemotron-3.5-Super-VL",
@@ -425,12 +448,6 @@ extension NebiusModel {
   /// Last known configuration. Verify availability before using this ID.
   public static let minimaxM31Flash = NebiusModel(
     modelID: "MiniMaxAI/MiniMax-M3.1-Flash",
-    capabilities: [.vision, .toolCalling, .reasoning]
-  )
-
-  /// Last known configuration. Verify availability before using this ID.
-  public static let kimiK31Pro = NebiusModel(
-    modelID: "moonshotai/Kimi-K3.1-Pro",
     capabilities: [.vision, .toolCalling, .reasoning]
   )
 

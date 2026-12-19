@@ -60,11 +60,11 @@ The package declares older minimum platforms so the lower-level `NebiusAPI` targ
 
 ### Package in Xcode
 
-Use the tagged v1.5.0 release for [structured generation constraints](#structured-output) and [Tavily web tools](#tavily-web-tools).
+Use the tagged v1.5.1 release for the updated catalog with Kimi K3.1 Pro.
 
 1. Choose **File > Add Package Dependencies**.
 2. Enter `https://github.com/csauvage/nebius-for-foundation-models.git`.
-3. Select **Up to Next Major Version**, starting from **1.5.0**.
+3. Select **Up to Next Major Version**, starting from **1.5.1**.
 4. Add the `NebiusForFoundationModels` product to your application target.
 
 For local development, choose **Add Local** and select this directory instead.
@@ -73,18 +73,18 @@ Add `TavilyForFoundationModels` as well when the application needs Tavily tools.
 
 ### Remote SwiftPM dependency
 
-Use this package requirement for v1.5.0.
+Use this package requirement for v1.5.1.
 
 ```swift
 dependencies: [
   .package(
     url: "https://github.com/csauvage/nebius-for-foundation-models.git",
-    from: "1.5.0"
+    from: "1.5.1"
   )
 ]
 ```
 
-This version requirement selects releases from 1.5.0 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
+This version requirement selects releases from 1.5.1 up to, but excluding, 2.0.0. Branch-based dependencies follow development.
 
 > [!IMPORTANT]
 > **Upgrading from v1.2.0** requires source changes for five withdrawn model constants. Xcode suggests replacements. See [Removed models and replacements](#removed-models-and-replacements) for the full list and advice on restoring saved selections.
@@ -114,21 +114,21 @@ The `.apiKey` mode is intended for simulators, local tools, and development. A k
 
 ## Static model catalog
 
-The **December 17, 2026** Token Factory snapshot contains **16 selectable catalog entries**. Of these, **15 are generative** (6 text-to-text and 9 image-to-text) and one is an embedding model. The generator filters out inactive families and announced Serverless withdrawals.
+The **December 19, 2026** Token Factory snapshot contains **17 selectable catalog entries**. Of these, **16 are generative** (6 text-to-text and 10 image-to-text) and one is an embedding model. The generator filters out inactive families and announced Serverless withdrawals.
 
 No network-based model discovery occurs at runtime. The list will not unexpectedly change between the starter and the cheese course.
 
 ### Accessing the catalog
 
 ```swift
-NebiusModelCatalog.snapshotDate  // "2026-12-17"
-NebiusModelCatalog.all           // 16 entries
-NebiusModelCatalog.generative    // 15 generative models
+NebiusModelCatalog.snapshotDate  // "2026-12-19"
+NebiusModelCatalog.all           // 17 entries
+NebiusModelCatalog.generative    // 16 generative models
 NebiusModelCatalog.textGeneration
 NebiusModelCatalog.visionLanguage
 NebiusModelCatalog.embeddings    // 1 embedding model
 
-let entry = NebiusModelCatalog.model(id: "moonshotai/Kimi-K3")
+let entry = NebiusModelCatalog.model(id: "moonshotai/Kimi-K3.1-Pro")
 let model = entry?.languageModel
 
 let usToolModels = NebiusModelCatalog.generative.filter {
@@ -156,11 +156,11 @@ Each `NebiusCatalogModel` exposes:
 
 `languageModel` returns a configured `NebiusModel` for generative entries. It deliberately returns `nil` for embeddings because Apple's generative `LanguageModel` protocol does not represent embedding models. One should not grate an embedding over pasta; it is simply the wrong utensil.
 
-### Included models as of December 17, 2026
+### Included models as of December 19, 2026
 
-New in v1.3.0 are **DeepSeek V4.1 Flash 1017 Fast** (`.deepSeekV41Flash1017Fast`), **Inkling 2 Small** (`.inkling2Small`) and **GLM-5.4** (`.glm54`). All three support image input, tools and reasoning. Inkling and GLM-5.4 also advertise JSON mode. The Fast variant has its own ID and rates. Selecting the standard DeepSeek model never switches to Fast automatically.
+**Kimi K3.1 Pro** (`.kimiK31Pro`) returns to the selectable catalog in v1.5.1. Its existing ID, `moonshotai/Kimi-K3.1-Pro`, still works. Kimi K3 (`.kimiK3`) remains a separate choice. Both support image input, tools and reasoning.
 
-The [saved public response](Tools/CatalogSnapshots/models_info-2026-12-17.json) contains 24 entries. Two families report `error` and six other entries are subject to announced withdrawals. Input and output prices and context limits are unchanged for returning models. DeepSeek V4.1 Flash 1017 and Nemotron 3.5 Super VL now list FP4 quantization.
+The [saved public response](Tools/CatalogSnapshots/models_info-2026-12-19.json) lists 24 active entries. The SDK excludes seven of those entries because Nebius announced their Serverless withdrawal.
 
 Rates are in **USD per million tokens** from the [public catalog](https://tokenfactory.nebius.com/api/public/models_info), excluding cache discounts, service tiers and dedicated capacity. See [Token Factory pricing](https://nebius.com/token-factory/prices) for billing details. JSON indicates the `JSON mode` tag or the `json_mode` use case. Test individual schema constraints with your provider.
 
@@ -184,6 +184,7 @@ Rates are in **USD per million tokens** from the [public catalog](https://tokenf
 | `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast` | 1,048,576 | Vision, Tools, Reasoning | 0.60 | 2.40 |
 | `meta-models/muse-spark-open` | 1,048,576 | Vision, Tools, Reasoning | 1.25 | 4.25 |
 | `moonshotai/Kimi-K3` | 1,048,576 | Vision, Tools, Reasoning | 3.00 | 15.00 |
+| `moonshotai/Kimi-K3.1-Pro` | 1,048,576 | Vision, Tools, Reasoning | 2.00 | 10.00 |
 | `nvidia/Nemotron-3.5-Super-VL` | 1,048,576 | Vision, Tools, Reasoning | 0.30 | 0.90 |
 | `thinkingmachines/Inkling-2-Small` | 1,048,576 | Vision, Tools, Reasoning, JSON | 0.30 | 1.00 |
 | `zai-org/GLM-5.3-Flash` | 1,048,576 | Vision, Tools, Reasoning | 0.15 | 0.50 |
@@ -222,13 +223,13 @@ Xcode reports an error for each unavailable constant and suggests the new spelli
 
 For Gemma and Hermes, GLM-5.3 Flash changes the advertised region from `eu-north1` to `us-north1`. It lacks Hermes’s JSON flag. Check `.structuredOutput` before migrating an `@Generable` workflow. GLM-5.4 adds vision and JSON support at the same input and output rates as GLM-5.2.
 
-**Two additional IDs are outside the active catalog.** MiniMax M3.1 Flash was absent from the response and Kimi K3.1 Pro reported `error`. Neither has a confirmed withdrawal here. The constants `.minimaxM31Flash` and `.kimiK31Pro` preserve their last known configurations for existing clients. Verify availability before use. Neither ID has a suggested replacement.
+**MiniMax M3.1 Flash** remains absent from the public response. The constant `.minimaxM31Flash` preserves its last known configuration for existing clients. Verify availability before use. There is no confirmed withdrawal or suggested replacement for this ID.
 
 Dedicated Endpoints remain supported. Use `.custom(id:capabilities:)` with the deployment’s routing ID and endpoint URL. The adapter can log a Serverless migration hint without blocking a dedicated request.
 
 ### Typed model selection
 
-Use a typed constant for public models. All **15 generative models** have one, with autocompletion and model-specific deprecation warnings in Xcode. `NebiusModel` is a struct with static constants, so the dot syntax works like enum cases while still allowing custom models. Examples:
+Use a typed constant for public models. All **16 generative models** have one, with autocompletion and model-specific deprecation warnings in Xcode. `NebiusModel` is a struct with static constants, so the dot syntax works like enum cases while still allowing custom models. Examples:
 
 ```swift
 .qwen330BInstruct2507
@@ -325,7 +326,7 @@ curl https://tokenfactory.nebius.com/api/public/models_info \
 
 swift run UpdateNebiusModelCatalog \
   --input models_info.json \
-  --snapshot-date 2026-12-17
+  --snapshot-date 2026-12-19
 ```
 
 ### Validation without modification
@@ -335,7 +336,7 @@ The `--check` option compares the expected output with the file checked into the
 ```bash
 swift run UpdateNebiusModelCatalog \
   --input models_info.json \
-  --snapshot-date 2026-12-17 \
+  --snapshot-date 2026-12-19 \
   --check
 ```
 
@@ -935,7 +936,7 @@ The tests cover:
 - Authentication header forwarding
 - SSE parsing for text, reasoning, and usage
 - Structured API errors
-- The snapshot date, all 16 included model IDs and exclusion of the 16 withdrawn IDs, and modality counts
+- The snapshot date, all 17 included model IDs and exclusion of the 16 withdrawn IDs, and modality counts
 - Model ID uniqueness
 - Important capabilities on representative catalog entries
 - Provider deprecation flags, context windows, and prices against the saved snapshot
@@ -959,8 +960,8 @@ To validate catalog reproducibility independently:
 
 ```bash
 swift run UpdateNebiusModelCatalog \
-  --input Tools/CatalogSnapshots/models_info-2026-12-17.json \
-  --snapshot-date 2026-12-17 \
+  --input Tools/CatalogSnapshots/models_info-2026-12-19.json \
+  --snapshot-date 2026-12-19 \
   --check
 ```
 

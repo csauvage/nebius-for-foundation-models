@@ -253,25 +253,35 @@ struct NebiusAPITests {
   ]
 
   private static func catalogSnapshot() throws {
-    try expect(NebiusModelCatalog.snapshotDate == "2026-12-17", "Wrong snapshot date")
+    try expect(NebiusModelCatalog.snapshotDate == "2026-12-19", "Wrong snapshot date")
     let ids = NebiusModelCatalog.all.map(\.id)
-    try expect(ids.count == 16 && ids == Set(ids).sorted(), "Expected 16 unique, sorted IDs")
+    try expect(ids.count == 17 && ids == Set(ids).sorted(), "Expected 17 unique, sorted IDs")
     try expect(NebiusModelCatalog.textGeneration.count == 6, "Wrong text model count")
-    try expect(NebiusModelCatalog.visionLanguage.count == 9, "Wrong vision model count")
+    try expect(NebiusModelCatalog.visionLanguage.count == 10, "Wrong vision model count")
     try expect(NebiusModelCatalog.embeddings.count == 1, "Wrong embedding model count")
-    try expect(NebiusModelCatalog.generative.count == 15, "Wrong generative model count")
+    try expect(NebiusModelCatalog.generative.count == 16, "Wrong generative model count")
 
     for id in removedModelIDs {
       try expect(NebiusModelCatalog.model(id: id) == nil, "Removed model remains selectable: \(id)")
       try expect(NebiusModelCatalog.replacement(for: id)?.languageModel != nil,
         "Missing Serverless migration for \(id)")
     }
-    for model in [NebiusModel.minimaxM31Flash, .kimiK31Pro] {
-      try expect(NebiusModelCatalog.model(id: model.id) == nil
-        && NebiusModelCatalog.replacement(for: model.id) == nil
-        && model.capabilities == [.vision, .toolCalling, .reasoning],
-        "Unconfirmed availability should preserve the last configuration without a redirect")
-    }
+    let miniMax = NebiusModel.minimaxM31Flash
+    try expect(
+      NebiusModelCatalog.model(id: miniMax.id) == nil
+        && NebiusModelCatalog.replacement(for: miniMax.id) == nil
+        && miniMax.capabilities == [.vision, .toolCalling, .reasoning],
+      "Unconfirmed availability should preserve the last configuration without a redirect")
+    let kimiPro = NebiusModelCatalog.model(id: "moonshotai/Kimi-K3.1-Pro")
+    try expect(
+      kimiPro?.languageModel == .kimiK31Pro && kimiPro?.regions == [.usNorth1]
+        && kimiPro?.capabilities == [.vision, .toolCalling, .reasoning]
+        && NebiusModelCatalog.replacement(for: NebiusModel.kimiK31Pro.id) == nil,
+      "Kimi K3.1 Pro must be selectable under its original ID and capabilities")
+    try expect(
+      kimiPro?.contextWindow == 1_048_576 && kimiPro?.inputPricePerMillionTokens == 2
+        && kimiPro?.outputPricePerMillionTokens == 10,
+      "Kimi K3.1 Pro must keep its own context and pricing")
     try expect(
       !NebiusModelCatalog.all.contains(where: \.isDeprecated),
       "The remaining snapshot must not contain deprecated models")
@@ -301,7 +311,7 @@ struct NebiusAPITests {
       .deepSeekV41Flash1017, .deepSeekV41Flash1017Fast, .museSparkOpen,
       .nemotron35SuperVL, .reflectionBeam, .inkling2Small,
       .qwen330BInstruct2507, .qwen3827B, .deepSeekV4Pro0813,
-      .kimiK3, .glm53, .glm53Flash, .glm54,
+      .kimiK3, .kimiK31Pro, .glm53, .glm53Flash, .glm54,
     ]
     for alias in newAliases {
       let catalogModel = NebiusModelCatalog.model(id: alias.id)?.languageModel
